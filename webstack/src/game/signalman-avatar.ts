@@ -114,7 +114,7 @@ export class SignalmanAvatar {
     )
   }
 
-  /** Drawn into the low-res pixel buffer (plaza & hold-progress ring). */
+  /** Drawn into the 600x380 pixel buffer (desert stone plaza & hold-progress ring). */
   draw(ctx: CanvasRenderingContext2D, state: SignalmanDrawState): void {
     const { switchDirection, signalState } = state
     const { x, y } = this
@@ -127,22 +127,31 @@ export class SignalmanAvatar {
           ? '#38bdf8'
           : '#f59e0b'
 
-    this._fillOctagon(ctx, x + 3, y + 6, 78, 'rgba(2, 6, 23, 0.4)')
-    this._fillOctagon(ctx, x, y, 78, accent)
-    this._fillOctagon(ctx, x, y, 72, '#1e293b')
-    this._fillOctagon(ctx, x, y, 58, '#273549')
+    // Shadow + dark outline + accent rim + weathered desert stone tiles
+    this._fillOctagon(ctx, x + 4, y + 6, 80, 'rgba(42, 24, 14, 0.42)')
+    this._fillOctagon(ctx, x, y, 80, '#291c14')
+    this._fillOctagon(ctx, x, y, 76, accent)
+    this._fillOctagon(ctx, x, y, 70, '#57463b')
+    this._fillOctagon(ctx, x, y, 60, '#6e5a4d')
+
+    // Pixel stone paving joints on plaza
+    ctx.fillStyle = '#47382f'
+    ctx.fillRect(x - 48, y - 2, 96, 2)
+    ctx.fillRect(x - 2, y - 48, 2, 96)
+    ctx.fillRect(x - 36, y - 26, 72, 2)
+    ctx.fillRect(x - 36, y + 24, 72, 2)
 
     if (this.activePose !== 'NEUTRAL' && this.holdProgress > 0) {
       ctx.beginPath()
       ctx.arc(
         x,
         y,
-        84,
+        86,
         -Math.PI / 2,
         -Math.PI / 2 + Math.PI * 2 * this.holdProgress,
       )
       ctx.strokeStyle = this.holdProgress >= 1 ? '#22c55e' : '#38bdf8'
-      ctx.lineWidth = 7
+      ctx.lineWidth = 6
       ctx.stroke()
     }
 

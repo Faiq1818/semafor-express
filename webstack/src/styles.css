@@ -15,7 +15,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #0f231c;
+  background: #6e472b;
   font-family: var(--font-pixel-body);
   -webkit-font-smoothing: none;
   -moz-osx-font-smoothing: grayscale;
@@ -71,11 +71,15 @@ body {
 }
 
 .pixel-text-shadow {
-  text-shadow: 3px 3px 0 rgba(2, 6, 23, 0.7);
+  text-shadow:
+    3px 3px 0 rgba(28, 18, 12, 0.85),
+    -1px -1px 0 rgba(28, 18, 12, 0.55);
 }
 
 .pixel-text-shadow-sm {
-  text-shadow: 2px 2px 0 rgba(2, 6, 23, 0.65);
+  text-shadow:
+    2px 2px 0 rgba(28, 18, 12, 0.82),
+    -1px -1px 0 rgba(28, 18, 12, 0.45);
 }
 
 .pixel-heart-shadow {

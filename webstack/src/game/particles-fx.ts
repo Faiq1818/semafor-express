@@ -23,7 +23,8 @@ interface FloatingPopup {
 }
 
 /**
- * Pixel-art 2D particle system (square pixel puffs/sparks), pixel popups, and screen shake.
+ * High-density pixel-art 2D particle system (2px virtual pixel grid),
+ * pixel popups, and snapped screen shake.
  */
 export class ParticlesFX {
   particles: PixelParticle[] = []
@@ -42,8 +43,8 @@ export class ParticlesFX {
 
   getShakeOffset(): Point2D {
     if (this.shakeTrauma <= 0.005) return { x: 0, y: 0 }
-    const mag = this.shakeTrauma * this.shakeTrauma * 15
-    const step = 3
+    const mag = this.shakeTrauma * this.shakeTrauma * 14
+    const step = 2
     return {
       x: Math.round(((Math.random() * 2 - 1) * mag) / step) * step,
       y: Math.round(((Math.random() * 2 - 1) * mag) / step) * step,
@@ -52,15 +53,15 @@ export class ParticlesFX {
 
   spawnSteam(x: number, y: number, intense = false): void {
     this.particles.push({
-      x: x + (Math.random() - 0.5) * 9,
-      y: y + (Math.random() - 0.5) * 9,
-      vx: (Math.random() - 0.5) * (intense ? 34 : 16),
-      vy: -18 - Math.random() * (intense ? 26 : 14),
-      size: intense ? 9 : 6,
-      grow: 12,
+      x: x + (Math.random() - 0.5) * 8,
+      y: y + (Math.random() - 0.5) * 8,
+      vx: (Math.random() - 0.5) * (intense ? 32 : 14),
+      vy: -18 - Math.random() * (intense ? 24 : 12),
+      size: intense ? 8 : 5,
+      grow: 10,
       life: 0,
-      maxLife: intense ? 0.58 : 0.45,
-      color: intense ? '#f8fafc' : '#cbd5e1',
+      maxLife: intense ? 0.55 : 0.44,
+      color: intense ? '#fffbeb' : '#e7ded0',
     })
   }
 
@@ -79,8 +80,8 @@ export class ParticlesFX {
         y,
         vx: Math.cos(ang) * sp,
         vy: Math.sin(ang) * sp,
-        size: 6 + Math.random() * 6,
-        grow: -6,
+        size: 4 + Math.random() * 5,
+        grow: -5,
         life: 0,
         maxLife: 0.42 + Math.random() * 0.22,
         color,
@@ -92,7 +93,7 @@ export class ParticlesFX {
     this.addShake(0.95)
     this.spawnBurst(x, y, '#ef4444', 18, 195)
     this.spawnBurst(x, y, '#facc15', 14, 155)
-    this.spawnBurst(x, y, '#475569', 12, 95)
+    this.spawnBurst(x, y, '#57534e', 14, 105)
   }
 
   spawnPopup(
@@ -127,7 +128,7 @@ export class ParticlesFX {
       p.y += p.vy * dt
       p.vx *= 0.94
       p.vy *= 0.94
-      p.size = Math.max(3, p.size + p.grow * dt)
+      p.size = Math.max(2, p.size + p.grow * dt)
     }
 
     for (let i = this.popups.length - 1; i >= 0; i -= 1) {
@@ -141,16 +142,16 @@ export class ParticlesFX {
     }
   }
 
-  /** Drawn into the low-res pixel buffer for crisp blocky pixels. */
+  /** Drawn into the 600x380 pixel buffer (2px grid). */
   drawParticles(ctx: CanvasRenderingContext2D): void {
     ctx.save()
     for (const p of this.particles) {
       const ratio = 1 - p.life / p.maxLife
-      ctx.globalAlpha = ratio > 0.66 ? 1 : ratio > 0.33 ? 0.65 : 0.35
+      ctx.globalAlpha = ratio > 0.66 ? 1 : ratio > 0.33 ? 0.68 : 0.36
       ctx.fillStyle = p.color
-      const s = Math.max(3, Math.round(p.size / 3) * 3)
-      const px = Math.round((p.x - s * 0.5) / 3) * 3
-      const py = Math.round((p.y - s * 0.5) / 3) * 3
+      const s = Math.max(2, Math.round(p.size / 2) * 2)
+      const px = Math.round((p.x - s * 0.5) / 2) * 2
+      const py = Math.round((p.y - s * 0.5) / 2) * 2
       ctx.fillRect(px, py, s, s)
     }
     ctx.restore()
@@ -169,7 +170,7 @@ export class ParticlesFX {
       ctx.font = `${size}px "Press Start 2P", monospace`
       const rx = Math.round(pop.x)
       const ry = Math.round(pop.y)
-      ctx.fillStyle = '#020617'
+      ctx.fillStyle = '#1c120c'
       ctx.fillText(pop.text, rx + 3, ry + 3)
       ctx.fillStyle = pop.color
       ctx.fillText(pop.text, rx, ry)
