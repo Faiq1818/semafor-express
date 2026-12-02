@@ -208,6 +208,7 @@ export class Renderer2D {
 
     this._drawStationLabels(ctx)
     this._drawSignalLabel(ctx, signalState)
+    signalman.drawSprite(ctx, { switchDirection, signalState, time })
     signalman.drawCommandBadge(ctx)
 
     for (const [a, b] of dangerPairs) {

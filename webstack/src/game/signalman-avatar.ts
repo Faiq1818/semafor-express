@@ -1,3 +1,6 @@
+import spriteBothUpUrl from '../../assets/game/kirinaikkanannaik.png'
+import spriteLeftUpUrl from '../../assets/game/kiriturunkanannaik.png'
+import spriteBothDownUrl from '../../assets/game/kiriturunkananturun.png'
 import { SIGNALMAN_POS } from './track-layout'
 import type {
   ActivePose,
@@ -13,10 +16,18 @@ export interface SignalmanDrawState {
   time: number
 }
 
+type SpriteKey = 'bothUp' | 'leftUp' | 'bothDown'
+
+function loadSprite(url: string): HTMLImageElement {
+  const img = new Image()
+  img.src = url
+  return img
+}
+
 /**
- * Pixel-art 2D Signalman Mascot standing on the central island.
- * Mirrors real-time camera arm angles (or animates poses on keyboard)
- * with classic red-and-yellow pixel semaphore flags.
+ * Pixel-art 2D Signalman Mascot standing on the central octagonal island.
+ * Uses the user's custom transparent PNG pixel sprites for each semaphore pose
+ * (with horizontal flip on kiriturunkanannaik.png for RIGHT).
  */
 export class SignalmanAvatar {
   readonly x = SIGNALMAN_POS.x
@@ -32,8 +43,20 @@ export class SignalmanAvatar {
   commandFlash: SemaphoreCommand | null = null
   commandFlashTimer = 0
   keyboardPoseTimer = 0
+  hasLiveCamera = false
+
+  private readonly sprites: Record<SpriteKey, HTMLImageElement>
+
+  constructor() {
+    this.sprites = {
+      bothUp: loadSprite(spriteBothUpUrl),
+      leftUp: loadSprite(spriteLeftUpUrl),
+      bothDown: loadSprite(spriteBothDownUrl),
+    }
+  }
 
   setCameraPose(input: LivePoseInput): void {
+    this.hasLiveCamera = true
     this.activePose = input.activePose ?? 'NEUTRAL'
     this.holdProgress = input.holdProgress ?? 0
     if (input.angles) {
@@ -65,6 +88,7 @@ export class SignalmanAvatar {
   }
 
   update(dt: number, hasLiveCamera: boolean): void {
+    this.hasLiveCamera = hasLiveCamera
     if (this.commandFlashTimer > 0) {
       this.commandFlashTimer = Math.max(0, this.commandFlashTimer - dt)
     }
@@ -90,13 +114,12 @@ export class SignalmanAvatar {
     )
   }
 
-  /** Drawn into the low-res pixel buffer. */
+  /** Drawn into the low-res pixel buffer (plaza & hold-progress ring). */
   draw(ctx: CanvasRenderingContext2D, state: SignalmanDrawState): void {
-    const { switchDirection, signalState, time } = state
+    const { switchDirection, signalState } = state
     const { x, y } = this
     ctx.save()
 
-    // Octagonal pixel stone plaza
     const accent =
       signalState === 'STOP'
         ? '#ef4444'
@@ -104,18 +127,17 @@ export class SignalmanAvatar {
           ? '#38bdf8'
           : '#f59e0b'
 
-    this._fillOctagon(ctx, x + 3, y + 6, 76, 'rgba(2, 6, 23, 0.4)')
-    this._fillOctagon(ctx, x, y, 76, accent)
-    this._fillOctagon(ctx, x, y, 70, '#1e293b')
-    this._fillOctagon(ctx, x, y, 56, '#273549')
+    this._fillOctagon(ctx, x + 3, y + 6, 78, 'rgba(2, 6, 23, 0.4)')
+    this._fillOctagon(ctx, x, y, 78, accent)
+    this._fillOctagon(ctx, x, y, 72, '#1e293b')
+    this._fillOctagon(ctx, x, y, 58, '#273549')
 
-    // Stepped hold progress arc around plaza
     if (this.activePose !== 'NEUTRAL' && this.holdProgress > 0) {
       ctx.beginPath()
       ctx.arc(
         x,
         y,
-        82,
+        84,
         -Math.PI / 2,
         -Math.PI / 2 + Math.PI * 2 * this.holdProgress,
       )
@@ -124,49 +146,34 @@ export class SignalmanAvatar {
       ctx.stroke()
     }
 
-    // Stepped 2-frame retro idle bob
-    const bob = Math.sin(time * 5) > 0 ? 0 : 3
-    const bodyY = y + 9 + bob
+    ctx.restore()
+  }
 
-    // Semaphore arms + flags
-    this._drawFlagArm(ctx, x - 15, bodyY - 9, this.leftAngle, true)
-    this._drawFlagArm(ctx, x + 15, bodyY - 9, this.rightAngle, false)
+  /** Drawn on Pass 2 (crisp nearest-neighbor) so all custom sprite pixels stay sharp. */
+  drawSprite(ctx: CanvasRenderingContext2D, state: SignalmanDrawState): void {
+    const { key, flipX } = this._resolveSprite(state)
+    const img = this.sprites[key]
+    if (!img.complete || img.naturalWidth === 0) return
 
-    // Pixel boots
-    ctx.fillStyle = '#0f172a'
-    ctx.fillRect(x - 12, bodyY + 21, 9, 9)
-    ctx.fillRect(x + 3, bodyY + 21, 9, 9)
+    const bob = Math.sin(state.time * 5) > 0 ? 0 : 3
+    const popScale =
+      this.commandFlashTimer > 0.65
+        ? 1 + (this.commandFlashTimer - 0.65) * 0.45
+        : 1
+    const size = Math.round(148 * popScale)
 
-    // Blocky high-vis vest torso
-    ctx.fillStyle = '#0f172a'
-    ctx.fillRect(x - 18, bodyY - 12, 36, 36)
-    ctx.fillStyle = '#1e293b'
-    ctx.fillRect(x - 15, bodyY - 9, 30, 30)
+    ctx.save()
+    ctx.imageSmoothingEnabled = false
+    ctx.translate(Math.round(this.x), Math.round(this.y - 6 + bob))
+    if (flipX) {
+      ctx.scale(-1, 1)
+    }
 
-    // Reflective yellow vest stripes
-    ctx.fillStyle = '#facc15'
-    ctx.fillRect(x - 15, bodyY - 3, 30, 6)
-    ctx.fillRect(x - 15, bodyY + 9, 30, 6)
+    // Subtle pixel shadow beneath boots
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.38)'
+    ctx.fillRect(-26, size * 0.44, 52, 9)
 
-    // Blocky pixel head
-    ctx.fillStyle = '#0f172a'
-    ctx.fillRect(x - 15, bodyY - 39, 30, 27)
-    ctx.fillStyle = '#fde68a'
-    ctx.fillRect(x - 12, bodyY - 36, 24, 21)
-
-    // Stationmaster cap (blue + gold band + brim)
-    ctx.fillStyle = '#1d4ed8'
-    ctx.fillRect(x - 15, bodyY - 45, 30, 9)
-    ctx.fillStyle = '#facc15'
-    ctx.fillRect(x - 15, bodyY - 39, 30, 3)
-    ctx.fillStyle = '#0f172a'
-    ctx.fillRect(x - 18, bodyY - 36, 36, 3)
-
-    // Pixel eyes
-    ctx.fillStyle = '#0f172a'
-    ctx.fillRect(x - 9, bodyY - 27, 4, 4)
-    ctx.fillRect(x + 5, bodyY - 27, 4, 4)
-
+    ctx.drawImage(img, -size / 2, -size / 2, size, size)
     ctx.restore()
   }
 
@@ -194,12 +201,40 @@ export class SignalmanAvatar {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const bx = Math.round(this.x)
-    const by = Math.round(this.y - 96 - lift)
+    const by = Math.round(this.y - 98 - lift)
     ctx.fillStyle = '#020617'
     ctx.fillText(labels[this.commandFlash], bx + 3, by + 3)
     ctx.fillStyle = colors[this.commandFlash]
     ctx.fillText(labels[this.commandFlash], bx, by)
     ctx.restore()
+  }
+
+  private _resolveSprite(state: SignalmanDrawState): {
+    key: SpriteKey
+    flipX: boolean
+  } {
+    // 1. Live camera pose (if actively held), otherwise the last issued command
+    const pose: ActivePose | null =
+      this.activePose !== 'NEUTRAL' ? this.activePose : this.commandFlash
+
+    if (pose === 'STOP') {
+      return { key: 'bothDown', flipX: false }
+    }
+    if (pose === 'GO') {
+      return { key: 'bothUp', flipX: false }
+    }
+    if (pose === 'LEFT') {
+      return { key: 'leftUp', flipX: false }
+    }
+    if (pose === 'RIGHT') {
+      return { key: 'leftUp', flipX: true }
+    }
+
+    // 2. Fallback before any command is issued
+    if (state.signalState === 'STOP') {
+      return { key: 'bothDown', flipX: false }
+    }
+    return { key: 'leftUp', flipX: state.switchDirection === 'RIGHT' }
   }
 
   private _fillOctagon(
@@ -221,68 +256,6 @@ export class SignalmanAvatar {
     ctx.lineTo(cx - r, cy + c)
     ctx.lineTo(cx - r, cy - c)
     ctx.closePath()
-    ctx.fill()
-  }
-
-  private _drawFlagArm(
-    ctx: CanvasRenderingContext2D,
-    sx: number,
-    sy: number,
-    angleDeg: number,
-    isLeft: boolean,
-  ): void {
-    const rad = (-angleDeg * Math.PI) / 180
-    const armLen = 30
-    const stickLen = 60
-
-    const handX = sx + Math.cos(rad) * armLen
-    const handY = sy + Math.sin(rad) * armLen
-    const tipX = sx + Math.cos(rad) * stickLen
-    const tipY = sy + Math.sin(rad) * stickLen
-
-    // Arm
-    ctx.beginPath()
-    ctx.moveTo(sx, sy)
-    ctx.lineTo(handX, handY)
-    ctx.strokeStyle = '#334155'
-    ctx.lineWidth = 9
-    ctx.lineCap = 'butt'
-    ctx.stroke()
-
-    // Flag stick
-    ctx.beginPath()
-    ctx.moveTo(handX, handY)
-    ctx.lineTo(tipX, tipY)
-    ctx.strokeStyle = '#ffffff'
-    ctx.lineWidth = 4
-    ctx.stroke()
-
-    // Classic red & yellow semaphore flag
-    const perpX = -Math.sin(rad) * (isLeft ? -1 : 1)
-    const perpY = Math.cos(rad) * (isLeft ? -1 : 1)
-    const baseX = sx + Math.cos(rad) * (stickLen - 24)
-    const baseY = sy + Math.sin(rad) * (stickLen - 24)
-    const flagSize = 24
-
-    const c1 = { x: baseX, y: baseY }
-    const c2 = { x: tipX, y: tipY }
-    const c3 = { x: tipX + perpX * flagSize, y: tipY + perpY * flagSize }
-    const c4 = { x: baseX + perpX * flagSize, y: baseY + perpY * flagSize }
-
-    ctx.beginPath()
-    ctx.moveTo(c1.x, c1.y)
-    ctx.lineTo(c2.x, c2.y)
-    ctx.lineTo(c3.x, c3.y)
-    ctx.closePath()
-    ctx.fillStyle = '#ef4444'
-    ctx.fill()
-
-    ctx.beginPath()
-    ctx.moveTo(c1.x, c1.y)
-    ctx.lineTo(c3.x, c3.y)
-    ctx.lineTo(c4.x, c4.y)
-    ctx.closePath()
-    ctx.fillStyle = '#facc15'
     ctx.fill()
   }
 }
