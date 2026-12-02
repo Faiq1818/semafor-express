@@ -2,11 +2,19 @@ import type { PyodideAPI } from 'pyodide'
 
 const PYTHON_ROOT_PREFIX = '../../../../python/'
 
-const pythonSources = import.meta.glob<string>('../../../../python/**/*.py', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const pythonSources = import.meta.glob<string>(
+  [
+    '../../../../python/**/*.py',
+    '!../../../../python/.venv/**',
+    '!../../../../python/tests/**',
+    '!../../../../python/**/__pycache__/**',
+  ],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+)
 
 interface PySysModule {
   path: {
