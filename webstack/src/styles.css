@@ -1,5 +1,10 @@
 @import 'tailwindcss';
 
+:root {
+  --font-pixel-head: 'Press Start 2P', monospace;
+  --font-pixel-body: 'Silkscreen', monospace;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -7,9 +12,77 @@
 html,
 body,
 #app {
-  min-height: 100%;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #6e472b;
+  font-family: var(--font-pixel-body);
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   margin: 0;
+}
+
+.font-pixel-head {
+  font-family: var(--font-pixel-head);
+}
+
+.font-pixel-body {
+  font-family: var(--font-pixel-body);
+}
+
+.pixel-card {
+  background: #ffffff;
+  color: #0f172a;
+  clip-path: polygon(
+    0 6px,
+    6px 6px,
+    6px 0,
+    calc(100% - 6px) 0,
+    calc(100% - 6px) 6px,
+    100% 6px,
+    100% calc(100% - 6px),
+    calc(100% - 6px) calc(100% - 6px),
+    calc(100% - 6px) 100%,
+    6px 100%,
+    6px calc(100% - 6px),
+    0 calc(100% - 6px)
+  );
+  filter: drop-shadow(4px 4px 0 rgba(2, 6, 23, 0.34));
+}
+
+.pixel-chip {
+  clip-path: polygon(
+    0 3px,
+    3px 3px,
+    3px 0,
+    calc(100% - 3px) 0,
+    calc(100% - 3px) 3px,
+    100% 3px,
+    100% calc(100% - 3px),
+    calc(100% - 3px) calc(100% - 3px),
+    calc(100% - 3px) 100%,
+    3px 100%,
+    3px calc(100% - 3px),
+    0 calc(100% - 3px)
+  );
+}
+
+.pixel-text-shadow {
+  text-shadow:
+    3px 3px 0 rgba(28, 18, 12, 0.85),
+    -1px -1px 0 rgba(28, 18, 12, 0.55);
+}
+
+.pixel-text-shadow-sm {
+  text-shadow:
+    2px 2px 0 rgba(28, 18, 12, 0.82),
+    -1px -1px 0 rgba(28, 18, 12, 0.45);
+}
+
+.pixel-heart-shadow {
+  image-rendering: pixelated;
+  filter: drop-shadow(3px 3px 0 rgba(2, 6, 23, 0.55));
 }
