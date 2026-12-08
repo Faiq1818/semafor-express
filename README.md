@@ -187,3 +187,16 @@ Loaders simplify your data fetching logic dramatically. Check out more informati
 You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
 
 For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+
+## License
+
+This repository uses multiple licenses per component (`MIT AND GPL-3.0-only`). See [LICENSE](./LICENSE) for an overview.
+
+| Scope | License | Full Text |
+| --- | --- | --- |
+| Main project (`webstack/`, `python/`, and all other files outside the LaTeX template directory) | MIT License | [LICENSE-MIT](./LICENSE-MIT) |
+| Report template & derivatives (`doc/laporan/LaTeXIFITERA-main/`) | GNU GPL v3.0 (`GPL-3.0-only`) | [doc/laporan/LaTeXIFITERA-main/LICENSE](./doc/laporan/LaTeXIFITERA-main/LICENSE) |
+
+### Third-Party Attribution
+
+- `doc/laporan/LaTeXIFITERA-main/` is derived from [informatika-itera/LaTeXIFITERA](https://github.com/informatika-itera/LaTeXIFITERA) (Template LaTeX Program Studi Teknik Informatika ITERA, by `martin.manullang@if.itera.ac.id`), licensed under **GNU GPL v3.0**.
