@@ -7,7 +7,11 @@ import type {
 import { createGestureStabilizer } from '../pose/domain'
 import type { GestureStabilizer } from '../pose/domain'
 import type { PoseDetectorPort } from '../pose/port'
-import type { VoiceListener, VoiceRecognizerPort } from '../voice'
+import type {
+  VoiceListener,
+  VoiceRecognizerPort,
+  VoiceStatusListener,
+} from '../voice'
 import type { FrameTelemetry, SessionSnapshot } from './types'
 
 export interface TrainControlSessionDependencies<TFrame> {
@@ -24,6 +28,7 @@ export interface TrainControlSession<TFrame> {
   startVoice: () => Promise<void>
   stopVoice: () => void
   subscribeVoice: (listener: VoiceListener) => () => void
+  subscribeVoiceStatus: (listener: VoiceStatusListener) => () => void
   setValidationMode: (mode: ValidationMode) => SessionSnapshot
   processFrame: (frame: TFrame, timestampMs: number) => FrameTelemetry
   /**
@@ -201,6 +206,17 @@ export function createTrainControlSession<TFrame>(
 
     subscribeVoice(listener) {
       return deps.voiceRecognizer.subscribe(listener)
+    },
+
+    subscribeVoiceStatus(listener) {
+      return deps.voiceRecognizer.subscribeStatus((voiceStatus, voiceError) => {
+        snapshot = {
+          ...snapshot,
+          voiceStatus,
+          voiceErrorMessage: voiceError,
+        }
+        listener(voiceStatus, voiceError)
+      })
     },
 
     setValidationMode(mode) {

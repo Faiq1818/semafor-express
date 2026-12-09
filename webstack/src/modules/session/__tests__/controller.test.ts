@@ -67,6 +67,7 @@ function createStubVoiceRecognizer(
       }
     },
     subscribe: () => () => {},
+    subscribeStatus: () => () => {},
     dispose: vi.fn(),
   }
 }

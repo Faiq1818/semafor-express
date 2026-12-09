@@ -10,6 +10,7 @@ interface PoseCameraDockProps {
   readonly snapshot: SessionSnapshot
   readonly gestureSource: GestureSource
   readonly voiceEnabled: boolean
+  readonly micLevel: number
   readonly onGestureSourceChange: (source: GestureSource) => void
   readonly onVoiceEnabledChange: (enabled: boolean) => void
   readonly onStartPose: () => void
@@ -183,6 +184,7 @@ export function PoseCameraDock({
   snapshot,
   gestureSource,
   voiceEnabled,
+  micLevel,
   onGestureSourceChange,
   onVoiceEnabledChange,
   onStartPose,
@@ -317,6 +319,20 @@ export function PoseCameraDock({
               {voice.label}
             </span>
           </div>
+
+          {voiceEnabled && snapshot.voiceAvailable ? (
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold text-slate-500">Mic</span>
+              <div className="h-1.5 flex-1 overflow-hidden bg-slate-200">
+                <div
+                  className={`h-full transition-all duration-75 ${
+                    micLevel > 0.25 ? 'bg-emerald-500' : 'bg-slate-400'
+                  }`}
+                  style={{ width: `${Math.round(micLevel * 100)}%` }}
+                />
+              </div>
+            </div>
+          ) : null}
 
           {isPoseRunning ? (
             <>

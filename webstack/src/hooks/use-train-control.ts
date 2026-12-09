@@ -22,6 +22,7 @@ import {
 import type { SessionSnapshot, TrainControlSession } from '#/modules/session'
 import {
   createBestVoiceRecognizer,
+  createMicLevelMeter,
   detectWebSpeechSupport,
 } from '#/modules/voice'
 import type { VoiceSupportReport } from '#/modules/voice'
@@ -67,6 +68,7 @@ export interface UseTrainControlResult {
   readonly snapshot: SessionSnapshot
   readonly gestureSource: GestureSource
   readonly voiceEnabled: boolean
+  readonly micLevel: number
   readonly setGestureSource: (source: GestureSource) => Promise<void>
   readonly setVoiceEnabled: (enabled: boolean) => Promise<void>
   readonly startPose: () => Promise<void>
@@ -92,7 +94,9 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
 
   const sessionRef = useRef<TrainControlSession<HTMLVideoElement> | null>(null)
   const holdTrackerRef = useRef(createKeyboardHoldTracker())
+  const micMeterRef = useRef(createMicLevelMeter())
   const voiceUnsubscribeRef = useRef<(() => void) | null>(null)
+  const voiceStatusUnsubscribeRef = useRef<(() => void) | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const rafIdRef = useRef<number | null>(null)
   const isPoseLoopActiveRef = useRef(false)
@@ -105,6 +109,7 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
   const [gestureSource, setGestureSourceState] =
     useState<GestureSource>('keyboard')
   const [voiceEnabled, setVoiceEnabledState] = useState(false)
+  const [micLevel, setMicLevel] = useState(0)
   const [snapshot, setSnapshot] = useState<SessionSnapshot>(() =>
     createIdleSnapshot('pose_only', voiceSupportRef.current!),
   )
@@ -335,16 +340,26 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
           }
         })
 
+        voiceStatusUnsubscribeRef.current?.()
+        voiceStatusUnsubscribeRef.current = session.subscribeVoiceStatus(() => {
+          setSnapshot(session.getSnapshot())
+        })
+
         try {
           await session.initVoice()
           await session.startVoice()
         } catch {
           // Surface voice error via snapshot without interrupting gesture source.
         }
+        void micMeterRef.current.start(setMicLevel)
         setSnapshot(session.getSnapshot())
       } else {
         voiceUnsubscribeRef.current?.()
         voiceUnsubscribeRef.current = null
+        voiceStatusUnsubscribeRef.current?.()
+        voiceStatusUnsubscribeRef.current = null
+        micMeterRef.current.stop()
+        setMicLevel(0)
         session.stopVoice()
         if (gestureSourceRef.current === 'keyboard') {
           sinkRef.current?.onCameraStop?.()
@@ -403,6 +418,9 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
     return () => {
       voiceUnsubscribeRef.current?.()
       voiceUnsubscribeRef.current = null
+      voiceStatusUnsubscribeRef.current?.()
+      voiceStatusUnsubscribeRef.current = null
+      micMeterRef.current.stop()
       stopPoseLoop()
       stopWebcamStream(videoRef.current, streamRef.current)
       streamRef.current = null
@@ -418,6 +436,7 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
     snapshot,
     gestureSource,
     voiceEnabled,
+    micLevel,
     setGestureSource,
     setVoiceEnabled,
     startPose,
