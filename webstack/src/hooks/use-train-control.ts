@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LivePoseInput, SemaphoreCommand } from '#/game'
 import { validateCommand } from '#/modules/control'
-import type { ValidationMode } from '#/modules/control'
+import type {
+  GestureIntent,
+  GestureSource,
+  ValidationMode,
+} from '#/modules/control'
+import { createKeyboardHoldTracker, mapKeyToGesture } from '#/modules/keyboard'
 import {
   clearPoseOverlay,
   createMediaPipePoseDetector,
@@ -15,13 +20,19 @@ import {
   toGameLivePoseInput,
 } from '#/modules/session'
 import type { SessionSnapshot, TrainControlSession } from '#/modules/session'
-import { createNoopVoiceRecognizer } from '#/modules/voice'
+import {
+  createBestVoiceRecognizer,
+  detectWebSpeechSupport,
+} from '#/modules/voice'
+import type { VoiceSupportReport } from '#/modules/voice'
 
 const TARGET_INFERENCE_FPS = 15
 const MIN_INFERENCE_INTERVAL_MS = 1000 / TARGET_INFERENCE_FPS
-const DEFAULT_VALIDATION_MODE: ValidationMode = 'pose_only'
 
-function createIdleSnapshot(validationMode: ValidationMode): SessionSnapshot {
+function createIdleSnapshot(
+  validationMode: ValidationMode,
+  support: VoiceSupportReport,
+): SessionSnapshot {
   return {
     status: 'idle',
     errorMessage: null,
@@ -32,7 +43,11 @@ function createIdleSnapshot(validationMode: ValidationMode): SessionSnapshot {
     holdProgress: 0,
     poseEvaluation: null,
     voiceReading: null,
-    voiceAdapterKind: 'noop',
+    voiceAdapterKind: support.supported ? 'web-speech' : 'noop',
+    voiceAvailable: support.supported,
+    voiceStatus: support.supported ? 'idle' : 'unavailable',
+    voiceErrorMessage: null,
+    voiceUnavailableReason: support.reason,
     decision: validateCommand({ gesture: null, voice: null }, validationMode),
     dispatchedAction: null,
     inferenceTimeMs: 0,
@@ -50,15 +65,21 @@ export interface UseTrainControlResult {
   readonly videoRef: React.RefObject<HTMLVideoElement | null>
   readonly canvasRef: React.RefObject<HTMLCanvasElement | null>
   readonly snapshot: SessionSnapshot
-  readonly start: () => Promise<void>
-  readonly stop: () => void
-  readonly setValidationMode: (mode: ValidationMode) => void
+  readonly gestureSource: GestureSource
+  readonly voiceEnabled: boolean
+  readonly setGestureSource: (source: GestureSource) => Promise<void>
+  readonly setVoiceEnabled: (enabled: boolean) => Promise<void>
+  readonly startPose: () => Promise<void>
+  readonly stopPose: () => void
 }
 
 /**
- * Composition root binding MediaPipePoseDetector + NoopVoiceRecognizer +
- * TrainControlSession + webcam/canvas lifecycle, pushing translated outputs
- * to the game engine through `GamePoseSink` callbacks.
+ * Composition root coordinating mutually exclusive gesture sources
+ * (`keyboard` vs `pose`) combined with an independent `voiceEnabled` toggle:
+ * - Keyboard only
+ * - Keyboard (hold) + Voice (Rule 5 validation without MediaPipe)
+ * - Pose only
+ * - Pose + Voice (full Rule 5 multimodal validation)
  */
 export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -66,20 +87,58 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
   const sinkRef = useRef<GamePoseSink | undefined>(sink)
   sinkRef.current = sink
 
+  const voiceSupportRef = useRef<VoiceSupportReport | null>(null)
+  voiceSupportRef.current ??= detectWebSpeechSupport()
+
   const sessionRef = useRef<TrainControlSession<HTMLVideoElement> | null>(null)
+  const holdTrackerRef = useRef(createKeyboardHoldTracker())
+  const voiceUnsubscribeRef = useRef<(() => void) | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const rafIdRef = useRef<number | null>(null)
-  const isActiveRef = useRef(false)
+  const isPoseLoopActiveRef = useRef(false)
   const lastVideoTimeRef = useRef(-1)
   const lastInferenceAtRef = useRef(0)
-  const validationModeRef = useRef<ValidationMode>(DEFAULT_VALIDATION_MODE)
 
+  const gestureSourceRef = useRef<GestureSource>('keyboard')
+  const voiceEnabledRef = useRef(false)
+
+  const [gestureSource, setGestureSourceState] =
+    useState<GestureSource>('keyboard')
+  const [voiceEnabled, setVoiceEnabledState] = useState(false)
   const [snapshot, setSnapshot] = useState<SessionSnapshot>(() =>
-    createIdleSnapshot(DEFAULT_VALIDATION_MODE),
+    createIdleSnapshot('pose_only', voiceSupportRef.current!),
   )
 
-  const stopLoop = useCallback(() => {
-    isActiveRef.current = false
+  const ensureSession =
+    useCallback((): TrainControlSession<HTMLVideoElement> => {
+      sessionRef.current ??= createTrainControlSession({
+        poseDetector: createMediaPipePoseDetector(),
+        voiceRecognizer: createBestVoiceRecognizer(),
+        initialValidationMode: voiceEnabledRef.current ? 'strict' : 'pose_only',
+      })
+      return sessionRef.current
+    }, [])
+
+  const evaluateKeyboardGesture = useCallback(
+    (gesture: GestureIntent | null, timestampMs: number) => {
+      const session = ensureSession()
+      const next = session.processExternalGesture(gesture, timestampMs)
+
+      if (voiceEnabledRef.current) {
+        sinkRef.current?.onLivePose?.(toGameLivePoseInput(next))
+      }
+
+      if (next.dispatchedAction !== null) {
+        sinkRef.current?.onCommand?.(toGameCommand(next.dispatchedAction))
+      }
+
+      setSnapshot(next)
+    },
+    [ensureSession],
+  )
+
+  const stopPoseLoop = useCallback(() => {
+    isPoseLoopActiveRef.current = false
     if (rafIdRef.current !== null) {
       cancelAnimationFrame(rafIdRef.current)
       rafIdRef.current = null
@@ -88,40 +147,37 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
     lastInferenceAtRef.current = 0
   }, [])
 
-  const stop = useCallback(() => {
-    stopLoop()
-    sessionRef.current?.stopVoice()
-    sessionRef.current?.reset()
+  const stopPoseOnly = useCallback(() => {
+    stopPoseLoop()
     stopWebcamStream(videoRef.current, streamRef.current)
     streamRef.current = null
     if (canvasRef.current) {
       clearPoseOverlay(canvasRef.current)
     }
     sinkRef.current?.onCameraStop?.()
-    setSnapshot(createIdleSnapshot(validationModeRef.current))
-  }, [stopLoop])
 
-  const setValidationMode = useCallback((mode: ValidationMode) => {
-    validationModeRef.current = mode
     if (sessionRef.current) {
-      setSnapshot(sessionRef.current.setValidationMode(mode))
-      return
+      const next = sessionRef.current.processExternalGesture(
+        null,
+        performance.now(),
+      )
+      setSnapshot({
+        ...next,
+        status: 'idle',
+        errorMessage: null,
+      })
+    } else {
+      setSnapshot(
+        createIdleSnapshot(
+          voiceEnabledRef.current ? 'strict' : 'pose_only',
+          voiceSupportRef.current!,
+        ),
+      )
     }
-    setSnapshot((prev) => ({
-      ...prev,
-      validationMode: mode,
-      decision: validateCommand(
-        {
-          gesture: prev.stableGesture,
-          voice: prev.voiceReading?.keyword ?? null,
-        },
-        mode,
-      ),
-    }))
-  }, [])
+  }, [stopPoseLoop])
 
-  const start = useCallback(async () => {
-    if (isActiveRef.current) {
+  const startPose = useCallback(async () => {
+    if (isPoseLoopActiveRef.current) {
       return
     }
 
@@ -130,6 +186,10 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
       return
     }
 
+    holdTrackerRef.current.clear()
+    gestureSourceRef.current = 'pose'
+    setGestureSourceState('pose')
+
     setSnapshot((prev) => ({
       ...prev,
       status: 'loading',
@@ -137,35 +197,42 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
     }))
 
     try {
-      sessionRef.current ??= createTrainControlSession({
-        poseDetector: createMediaPipePoseDetector(),
-        voiceRecognizer: createNoopVoiceRecognizer(),
-        initialValidationMode: validationModeRef.current,
-      })
+      const session = ensureSession()
+      session.setValidationMode(
+        voiceEnabledRef.current ? 'strict' : 'pose_only',
+      )
 
       const [stream] = await Promise.all([
         startWebcamStream(video),
-        sessionRef.current.init(),
+        session.initPose(),
       ])
 
       streamRef.current = stream
-      await sessionRef.current.startVoice()
 
-      isActiveRef.current = true
-      setSnapshot(sessionRef.current.getSnapshot())
+      if (voiceEnabledRef.current) {
+        try {
+          await session.initVoice()
+          await session.startVoice()
+        } catch {
+          // Keep pose tracking running even if microphone startup fails.
+        }
+      }
+
+      isPoseLoopActiveRef.current = true
+      setSnapshot(session.getSnapshot())
 
       const tick = (nowMs: number) => {
-        if (!isActiveRef.current) {
+        if (!isPoseLoopActiveRef.current) {
           return
         }
 
         const currentVideo = videoRef.current
         const currentCanvas = canvasRef.current
-        const session = sessionRef.current
+        const currentSession = sessionRef.current
 
         if (
           currentVideo &&
-          session &&
+          currentSession &&
           currentVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
           currentVideo.videoWidth > 0 &&
           currentVideo.videoHeight > 0 &&
@@ -175,10 +242,8 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
           lastVideoTimeRef.current = currentVideo.currentTime
           lastInferenceAtRef.current = nowMs
 
-          const { detection, snapshot: nextSnapshot } = session.processFrame(
-            currentVideo,
-            nowMs,
-          )
+          const { detection, snapshot: nextSnapshot } =
+            currentSession.processFrame(currentVideo, nowMs)
 
           if (currentCanvas) {
             if (
@@ -211,7 +276,7 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
 
       rafIdRef.current = requestAnimationFrame(tick)
     } catch (error: unknown) {
-      stopLoop()
+      stopPoseLoop()
       stopWebcamStream(videoRef.current, streamRef.current)
       streamRef.current = null
       sinkRef.current?.onCameraStop?.()
@@ -219,31 +284,143 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
         error instanceof Error
           ? error.message
           : 'Gagal memulai kamera atau MediaPipe.'
-      setSnapshot({
-        ...createIdleSnapshot(validationModeRef.current),
+      setSnapshot((prev) => ({
+        ...prev,
         status: 'error',
         errorMessage: message,
-      })
+      }))
     }
-  }, [stopLoop])
+  }, [ensureSession, stopPoseLoop])
+
+  const stopPose = useCallback(() => {
+    stopPoseOnly()
+  }, [stopPoseOnly])
+
+  const setGestureSource = useCallback(
+    async (nextSource: GestureSource) => {
+      if (nextSource === 'keyboard') {
+        gestureSourceRef.current = 'keyboard'
+        setGestureSourceState('keyboard')
+        holdTrackerRef.current.clear()
+        stopPoseOnly()
+        return
+      }
+
+      await startPose()
+    },
+    [startPose, stopPoseOnly],
+  )
+
+  const setVoiceEnabled = useCallback(
+    async (enabled: boolean) => {
+      if (enabled && !voiceSupportRef.current?.supported) {
+        return
+      }
+
+      const session = ensureSession()
+      voiceEnabledRef.current = enabled
+      setVoiceEnabledState(enabled)
+
+      const nextMode: ValidationMode = enabled ? 'strict' : 'pose_only'
+      session.setValidationMode(nextMode)
+
+      if (enabled) {
+        voiceUnsubscribeRef.current?.()
+        voiceUnsubscribeRef.current = session.subscribeVoice((reading) => {
+          if (gestureSourceRef.current === 'keyboard') {
+            evaluateKeyboardGesture(
+              holdTrackerRef.current.getActiveGesture(),
+              reading.timestampMs,
+            )
+          }
+        })
+
+        try {
+          await session.initVoice()
+          await session.startVoice()
+        } catch {
+          // Surface voice error via snapshot without interrupting gesture source.
+        }
+        setSnapshot(session.getSnapshot())
+      } else {
+        voiceUnsubscribeRef.current?.()
+        voiceUnsubscribeRef.current = null
+        session.stopVoice()
+        if (gestureSourceRef.current === 'keyboard') {
+          sinkRef.current?.onCameraStop?.()
+        }
+        setSnapshot(session.getSnapshot())
+      }
+    },
+    [ensureSession, evaluateKeyboardGesture],
+  )
+
+  // Keyboard hold listener: active strictly when gestureSource === 'keyboard'.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (gestureSourceRef.current !== 'keyboard') {
+        return
+      }
+      if (e.repeat || !mapKeyToGesture(e.key)) {
+        return
+      }
+      const active = holdTrackerRef.current.press(e.key)
+      evaluateKeyboardGesture(active, performance.now())
+    }
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (gestureSourceRef.current !== 'keyboard') {
+        return
+      }
+      if (!mapKeyToGesture(e.key)) {
+        return
+      }
+      const active = holdTrackerRef.current.release(e.key)
+      evaluateKeyboardGesture(active, performance.now())
+    }
+
+    const onBlur = () => {
+      if (gestureSourceRef.current !== 'keyboard') {
+        return
+      }
+      if (holdTrackerRef.current.getActiveGesture() !== null) {
+        holdTrackerRef.current.clear()
+        evaluateKeyboardGesture(null, performance.now())
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [evaluateKeyboardGesture])
 
   useEffect(() => {
     return () => {
-      stopLoop()
+      voiceUnsubscribeRef.current?.()
+      voiceUnsubscribeRef.current = null
+      stopPoseLoop()
       stopWebcamStream(videoRef.current, streamRef.current)
       streamRef.current = null
       sessionRef.current?.dispose()
       sessionRef.current = null
       sinkRef.current?.onCameraStop?.()
     }
-  }, [stopLoop])
+  }, [stopPoseLoop])
 
   return {
     videoRef,
     canvasRef,
     snapshot,
-    start,
-    stop,
-    setValidationMode,
+    gestureSource,
+    voiceEnabled,
+    setGestureSource,
+    setVoiceEnabled,
+    startPose,
+    stopPose,
   }
 }
