@@ -82,6 +82,25 @@ export interface GameSnapshot {
   lastEvent: string | null
 }
 
+export interface GameLabels {
+  readonly stationLeft: string
+  readonly stationRight: string
+  readonly signalStop: string
+  readonly signalGo: string
+  readonly commandBadges: Readonly<Record<SemaphoreCommand, string>>
+  readonly telegraphBlue: string
+  readonly telegraphAmber: string
+  readonly telegraphCrossLeft: string
+  readonly telegraphCrossRight: string
+  readonly telegraphExpressLeft: string
+  readonly telegraphExpressRight: string
+  readonly popupWrongStation: string
+  readonly popupCrash: string
+  readonly popupCloseCall: string
+  readonly popupWavePrefix: string
+}
+
 export interface GameEngineOptions {
   onStateChange?: (snapshot: GameSnapshot) => void
+  labels?: GameLabels
 }

@@ -1,4 +1,6 @@
 import type { VoiceKeyword } from '../control'
+import { ID_VOICE_LEXICON } from '../i18n'
+import type { VoiceErrorCode, VoiceLexicon } from '../i18n'
 import type {
   VoiceAdapterStatus,
   VoiceListener,
@@ -15,11 +17,10 @@ import type {
 import { extractMatchFromSpeechResult } from './transcript'
 
 export interface WebSpeechVoiceConfig {
-  readonly lang: string
+  readonly lexicon: VoiceLexicon
   /**
    * Default `false` (short-utterance mode with fast auto-restart): Chrome
-   * flushes isolated 1-word commands ("kiri", "kanan", "stop", "jalan")
-   * noticeably faster than in `continuous: true` sentence mode.
+   * flushes isolated 1-word commands noticeably faster than in `continuous: true`.
    */
   readonly continuous: boolean
   readonly interimResults: boolean
@@ -35,7 +36,7 @@ export interface WebSpeechVoiceConfig {
 }
 
 export const DEFAULT_WEB_SPEECH_CONFIG: WebSpeechVoiceConfig = {
-  lang: 'id-ID',
+  lexicon: ID_VOICE_LEXICON,
   continuous: false,
   interimResults: true,
   maxAlternatives: 5,
@@ -54,29 +55,28 @@ const FATAL_ERRORS: ReadonlySet<string> = new Set([
 
 const IGNORED_ERRORS: ReadonlySet<string> = new Set(['no-speech', 'aborted'])
 
-function formatSpeechError(code: string): string {
+function mapSpeechErrorCode(code: string): VoiceErrorCode {
   switch (code) {
     case 'not-allowed':
-      return 'Izin mikrofon ditolak oleh browser.'
+      return 'not_allowed'
     case 'service-not-allowed':
-      return 'Layanan Web Speech API diblokir oleh browser.'
+      return 'service_not_allowed'
     case 'audio-capture':
-      return 'Mikrofon tidak ditemukan atau sedang dipakai aplikasi lain.'
+      return 'audio_capture'
     case 'network':
-      return 'Gangguan koneksi ke layanan Web Speech API.'
+      return 'network'
     default:
-      return `Kesalahan Web Speech API (${code}).`
+      return 'unknown'
   }
 }
 
 /**
- * Optimized browser Web Speech API adapter:
+ * Locale-aware Web Speech API adapter:
  * - Short-utterance (`continuous: false`) + `interimResults: true` +
- *   `maxAlternatives: 5` with fast 60ms restart for snappy 1-word commands.
- * - Sliding TTL window (`readingTtlMs`) so stale voice commands expire cleanly.
- * - Built-in onset-to-result latency measurement (`latencyMs`).
- * - Backoff auto-restart on timeouts/network blips while stopping immediately
- *   on fatal permission/hardware errors.
+ *   `maxAlternatives: 5` with fast 60ms restart.
+ * - Live locale switching via `setLexicon(lexicon)` (updates `recognition.lang`
+ *   and fuzzy lexicon seamlessly).
+ * - Reports typed `VoiceErrorCode` (zero hardcoded UI strings).
  */
 export function createWebSpeechVoiceRecognizer(
   RecognitionCtor: SpeechRecognitionConstructor,
@@ -87,9 +87,10 @@ export function createWebSpeechVoiceRecognizer(
     ...overrides,
   }
 
+  let activeLexicon: VoiceLexicon = config.lexicon
   let recognition: SpeechRecognitionInstance | null = null
   let status: VoiceAdapterStatus = 'idle'
-  let errorMessage: string | null = null
+  let errorCode: VoiceErrorCode | null = null
   let shouldBeListening = false
   let isRunning = false
   let consecutiveErrors = 0
@@ -101,14 +102,14 @@ export function createWebSpeechVoiceRecognizer(
 
   const setStatus = (
     nextStatus: VoiceAdapterStatus,
-    nextError: string | null = errorMessage,
+    nextError: VoiceErrorCode | null = errorCode,
   ) => {
-    const changed = status !== nextStatus || errorMessage !== nextError
+    const changed = status !== nextStatus || errorCode !== nextError
     status = nextStatus
-    errorMessage = nextError
+    errorCode = nextError
     if (changed) {
       for (const listener of statusListeners) {
-        listener(status, errorMessage)
+        listener(status, errorCode)
       }
     }
   }
@@ -145,7 +146,6 @@ export function createWebSpeechVoiceRecognizer(
       isRunning = true
       recognition.start()
     } catch {
-      // Browser may throw InvalidStateError if a restart races with onend.
       isRunning = false
     }
   }
@@ -172,7 +172,11 @@ export function createWebSpeechVoiceRecognizer(
         continue
       }
 
-      const match = extractMatchFromSpeechResult(result, config.customAliases)
+      const match = extractMatchFromSpeechResult(
+        result,
+        activeLexicon,
+        config.customAliases,
+      )
       if (!match) {
         continue
       }
@@ -191,7 +195,6 @@ export function createWebSpeechVoiceRecognizer(
         timestampMs,
       }
 
-      // Preserve a fresh matched keyword if an interim flutter has no keyword.
       const keepPreviousKeyword =
         nextReading.keyword === null &&
         !nextReading.isFinal &&
@@ -216,12 +219,12 @@ export function createWebSpeechVoiceRecognizer(
       return
     }
 
-    const formatted = formatSpeechError(code)
+    const mapped = mapSpeechErrorCode(code)
 
     if (FATAL_ERRORS.has(code)) {
       shouldBeListening = false
       clearRestartTimer()
-      setStatus('error', formatted)
+      setStatus('error', mapped)
       return
     }
 
@@ -229,9 +232,9 @@ export function createWebSpeechVoiceRecognizer(
     if (consecutiveErrors >= config.maxConsecutiveErrors) {
       shouldBeListening = false
       clearRestartTimer()
-      setStatus('error', formatted)
+      setStatus('error', mapped)
     } else {
-      setStatus(status, formatted)
+      setStatus(status, mapped)
     }
   }
 
@@ -241,7 +244,7 @@ export function createWebSpeechVoiceRecognizer(
     }
 
     const instance = new RecognitionCtor()
-    instance.lang = config.lang
+    instance.lang = activeLexicon.speechLang
     instance.continuous = config.continuous
     instance.interimResults = config.interimResults
     instance.maxAlternatives = config.maxAlternatives
@@ -273,7 +276,7 @@ export function createWebSpeechVoiceRecognizer(
       }
 
       if (status !== 'error') {
-        setStatus('idle', errorMessage)
+        setStatus('idle', errorCode)
       }
     }
 
@@ -284,14 +287,37 @@ export function createWebSpeechVoiceRecognizer(
   return {
     kind: 'web-speech',
     available: true,
-    unavailableReason: null,
+    unavailableReasonCode: null,
+
+    getSpeechLang() {
+      return activeLexicon.speechLang
+    },
+
+    setLexicon(nextLexicon) {
+      if (activeLexicon.locale === nextLexicon.locale) {
+        return
+      }
+      activeLexicon = nextLexicon
+      latestReading = null
+      if (recognition) {
+        recognition.lang = nextLexicon.speechLang
+        if (shouldBeListening && isRunning) {
+          // Restart cleanly so the browser applies the new recognition language.
+          try {
+            recognition.stop()
+          } catch {
+            // Ignore stop race.
+          }
+        }
+      }
+    },
 
     getStatus() {
       return status
     },
 
-    getErrorMessage() {
-      return errorMessage
+    getErrorCode() {
+      return errorCode
     },
 
     async init() {
@@ -321,7 +347,7 @@ export function createWebSpeechVoiceRecognizer(
       }
       isRunning = false
       if (status !== 'error') {
-        setStatus('idle', errorMessage)
+        setStatus('idle', errorCode)
       }
     },
 
@@ -373,7 +399,7 @@ export function createWebSpeechVoiceRecognizer(
 
       isRunning = false
       status = 'idle'
-      errorMessage = null
+      errorCode = null
     },
   }
 }

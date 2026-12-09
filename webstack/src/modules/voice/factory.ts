@@ -13,7 +13,7 @@ export interface CreateBestVoiceRecognizerOptions {
 /**
  * Selects the optimal available browser voice backend:
  * - Uses Web Speech API when supported in the current browser & secure context.
- * - Falls back cleanly to the no-op adapter (marked unavailable) otherwise.
+ * - Falls back cleanly to the no-op adapter (with typed unavailable code) otherwise.
  */
 export function createBestVoiceRecognizer(
   options?: CreateBestVoiceRecognizerOptions,
@@ -27,7 +27,5 @@ export function createBestVoiceRecognizer(
     )
   }
 
-  return createNoopVoiceRecognizer(
-    support.reason ?? 'Web Speech API tidak tersedia pada browser ini.',
-  )
+  return createNoopVoiceRecognizer(support.reasonCode ?? 'unsupported_browser')
 }
