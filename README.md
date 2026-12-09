@@ -195,8 +195,8 @@ This repository uses multiple licenses per component (`MIT AND GPL-3.0-only`). S
 | Scope | License | Full Text |
 | --- | --- | --- |
 | Main project (`webstack/`, `python/`, and all other files outside the LaTeX template directory) | MIT License | [LICENSE-MIT](./LICENSE-MIT) |
-| Report template & derivatives (`doc/laporan/LaTeXIFITERA-main/`) | GNU GPL v3.0 (`GPL-3.0-only`) | [doc/laporan/LaTeXIFITERA-main/LICENSE](./doc/laporan/LaTeXIFITERA-main/LICENSE) |
+| Report template & derivatives (`docs/laporan/LaTeXIFITERA-main/`) | GNU GPL v3.0 (`GPL-3.0-only`) | [docs/laporan/LaTeXIFITERA-main/LICENSE](./docs/laporan/LaTeXIFITERA-main/LICENSE) |
 
 ### Third-Party Attribution
 
-- `doc/laporan/LaTeXIFITERA-main/` is derived from [informatika-itera/LaTeXIFITERA](https://github.com/informatika-itera/LaTeXIFITERA) (Template LaTeX Program Studi Teknik Informatika ITERA, by `martin.manullang@if.itera.ac.id`), licensed under **GNU GPL v3.0**.
+- `docs/laporan/LaTeXIFITERA-main/` is derived from [informatika-itera/LaTeXIFITERA](https://github.com/informatika-itera/LaTeXIFITERA) (Template LaTeX Program Studi Teknik Informatika ITERA, by `martin.manullang@if.itera.ac.id`), licensed under **GNU GPL v3.0**.
