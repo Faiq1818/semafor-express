@@ -34,6 +34,7 @@ export interface VoiceRecognizerPort {
   readonly unavailableReasonCode: VoiceUnavailableReasonCode | null
   getSpeechLang: () => string
   setLexicon: (lexicon: VoiceLexicon) => void
+  setCustomAliases: (aliases: Readonly<Record<string, VoiceKeyword>>) => void
   getStatus: () => VoiceAdapterStatus
   getErrorCode: () => VoiceErrorCode | null
   init: () => Promise<void>

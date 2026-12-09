@@ -21,6 +21,9 @@ export function createNoopVoiceRecognizer(
     setLexicon(lexicon) {
       speechLang = lexicon.speechLang
     },
+    setCustomAliases() {
+      // Intentionally no-op.
+    },
     getStatus() {
       return 'unavailable'
     },

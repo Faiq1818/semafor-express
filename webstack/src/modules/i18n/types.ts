@@ -153,5 +153,21 @@ export interface TranslationCatalog {
     readonly voice: Readonly<Record<VoiceErrorCode, string>>
     readonly session: Readonly<Record<SessionErrorCode, string>>
   }
+  readonly calibration: {
+    readonly startButton: string
+    readonly resetButton: string
+    readonly skipButton: string
+    readonly cancelButton: string
+    readonly doneButton: string
+    readonly noisePrompt: string
+    readonly wordPrompt: (step: number, total: number, word: string) => string
+    readonly savedSummary: (aliasCount: number) => string
+    readonly activeProfileBadge: (aliasCount: number) => string
+    readonly micHealth: {
+      readonly ok: string
+      readonly too_quiet: string
+      readonly too_noisy: string
+    }
+  }
   readonly game: GameCanvasLabels
 }

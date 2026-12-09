@@ -1,3 +1,13 @@
+export {
+  CALIBRATION_KEYWORDS,
+  clearCalibrationProfile,
+  computeAverageNoiseFloor,
+  evaluateMicHealth,
+  extractCalibrationToken,
+  loadCalibrationProfile,
+  saveCalibrationProfile,
+} from './calibration'
+export type { MicHealthStatus, VoiceCalibrationProfile } from './calibration'
 export { createBestVoiceRecognizer } from './factory'
 export type { CreateBestVoiceRecognizerOptions } from './factory'
 export { createMicLevelMeter } from './mic-meter'

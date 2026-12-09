@@ -265,6 +265,7 @@ function Home() {
         gestureSource={trainControl.gestureSource}
         voiceEnabled={trainControl.voiceEnabled}
         micLevel={trainControl.micLevel}
+        calibration={trainControl.calibration}
         onGestureSourceChange={(source) => {
           void trainControl.setGestureSource(source)
         }}
@@ -275,6 +276,13 @@ function Home() {
           void trainControl.startPose()
         }}
         onStopPose={trainControl.stopPose}
+        onStartCalibration={() => {
+          void trainControl.startCalibration()
+        }}
+        onSkipCalibrationWord={trainControl.skipCalibrationWord}
+        onCancelCalibration={trainControl.cancelCalibration}
+        onDismissCalibrationDone={trainControl.dismissCalibrationDone}
+        onResetCalibration={trainControl.resetCalibration}
       />
 
       {/* Start / Game Over Pixel White Modal */}

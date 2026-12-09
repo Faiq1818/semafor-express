@@ -88,6 +88,8 @@ export function createWebSpeechVoiceRecognizer(
   }
 
   let activeLexicon: VoiceLexicon = config.lexicon
+  let activeCustomAliases: Readonly<Record<string, VoiceKeyword>> =
+    config.customAliases ?? {}
   let recognition: SpeechRecognitionInstance | null = null
   let status: VoiceAdapterStatus = 'idle'
   let errorCode: VoiceErrorCode | null = null
@@ -175,7 +177,7 @@ export function createWebSpeechVoiceRecognizer(
       const match = extractMatchFromSpeechResult(
         result,
         activeLexicon,
-        config.customAliases,
+        activeCustomAliases,
       )
       if (!match) {
         continue
@@ -310,6 +312,10 @@ export function createWebSpeechVoiceRecognizer(
           }
         }
       }
+    },
+
+    setCustomAliases(aliases) {
+      activeCustomAliases = { ...aliases }
     },
 
     getStatus() {

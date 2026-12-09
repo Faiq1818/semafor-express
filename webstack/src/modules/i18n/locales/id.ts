@@ -168,6 +168,24 @@ export const ID_MESSAGES: TranslationCatalog = {
       session_init_failed: 'Gagal menginisialisasi modul pose atau suara.',
     },
   },
+  calibration: {
+    startButton: 'Kalibrasi Suara',
+    resetButton: 'Reset',
+    skipButton: 'Lewati',
+    cancelButton: 'Batal',
+    doneButton: 'Selesai',
+    noisePrompt: 'Diam sebentar (~1 dtk) untuk ukur kebisingan ruangan...',
+    wordPrompt: (step, total, word) =>
+      `Kalibrasi ${step}/${total} — Ucapkan "${word.toUpperCase()}"`,
+    savedSummary: (aliasCount) =>
+      `Kalibrasi tersimpan (${aliasCount} alias aktif).`,
+    activeProfileBadge: (aliasCount) => `Terkalibrasi (${aliasCount} alias)`,
+    micHealth: {
+      ok: 'Mic: Normal',
+      too_quiet: 'Mic: Terlalu pelan (dekatkan mic)',
+      too_noisy: 'Mic: Ruangan cukup bising',
+    },
+  },
   game: {
     stationLeft: 'STASIUN BIRU',
     stationRight: 'STASIUN KUNING',

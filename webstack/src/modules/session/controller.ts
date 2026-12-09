@@ -3,6 +3,7 @@ import type {
   ExecutableTrainAction,
   GestureIntent,
   ValidationMode,
+  VoiceKeyword,
 } from '../control'
 import type { VoiceLexicon } from '../i18n'
 import { createGestureStabilizer } from '../pose/domain'
@@ -29,6 +30,9 @@ export interface TrainControlSession<TFrame> {
   startVoice: () => Promise<void>
   stopVoice: () => void
   setVoiceLexicon: (lexicon: VoiceLexicon) => SessionSnapshot
+  setVoiceCustomAliases: (
+    aliases: Readonly<Record<string, VoiceKeyword>>,
+  ) => void
   subscribeVoice: (listener: VoiceListener) => () => void
   subscribeVoiceStatus: (listener: VoiceStatusListener) => () => void
   setValidationMode: (mode: ValidationMode) => SessionSnapshot
@@ -206,6 +210,10 @@ export function createTrainControlSession<TFrame>(
       deps.voiceRecognizer.setLexicon(lexicon)
       snapshot = { ...snapshot, ...syncVoiceMeta(), voiceReading: null }
       return snapshot
+    },
+
+    setVoiceCustomAliases(aliases) {
+      deps.voiceRecognizer.setCustomAliases(aliases)
     },
 
     subscribeVoice(listener) {

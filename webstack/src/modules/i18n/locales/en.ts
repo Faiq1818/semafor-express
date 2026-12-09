@@ -162,6 +162,24 @@ export const EN_MESSAGES: TranslationCatalog = {
       session_init_failed: 'Failed to initialize pose or voice modules.',
     },
   },
+  calibration: {
+    startButton: 'Calibrate Voice',
+    resetButton: 'Reset',
+    skipButton: 'Skip',
+    cancelButton: 'Cancel',
+    doneButton: 'Done',
+    noisePrompt: 'Stay quiet (~1s) to measure room noise floor...',
+    wordPrompt: (step, total, word) =>
+      `Calibrating ${step}/${total} — Say "${word.toUpperCase()}"`,
+    savedSummary: (aliasCount) =>
+      `Calibration saved (${aliasCount} active aliases).`,
+    activeProfileBadge: (aliasCount) => `Calibrated (${aliasCount} aliases)`,
+    micHealth: {
+      ok: 'Mic: Normal',
+      too_quiet: 'Mic: Too quiet (move closer)',
+      too_noisy: 'Mic: Noisy environment',
+    },
+  },
   game: {
     stationLeft: 'BLUE STATION',
     stationRight: 'AMBER STATION',

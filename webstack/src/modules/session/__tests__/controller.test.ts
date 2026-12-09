@@ -49,6 +49,7 @@ function createStubVoiceRecognizer(
     unavailableReasonCode: null,
     getSpeechLang: () => 'id-ID',
     setLexicon: vi.fn(),
+    setCustomAliases: vi.fn(),
     getStatus: () => 'listening',
     getErrorCode: () => null,
     init: vi.fn(async () => {}),

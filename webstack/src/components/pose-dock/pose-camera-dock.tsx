@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { VoiceCalibrationState } from '#/hooks/use-train-control'
 import { COMMAND_RULE_BY_GESTURE } from '#/modules/control'
 import type { GestureSource } from '#/modules/control'
 import { SUPPORTED_LOCALES, useI18n } from '#/modules/i18n'
@@ -13,10 +14,16 @@ interface PoseCameraDockProps {
   readonly gestureSource: GestureSource
   readonly voiceEnabled: boolean
   readonly micLevel: number
+  readonly calibration: VoiceCalibrationState
   readonly onGestureSourceChange: (source: GestureSource) => void
   readonly onVoiceEnabledChange: (enabled: boolean) => void
   readonly onStartPose: () => void
   readonly onStopPose: () => void
+  readonly onStartCalibration: () => void
+  readonly onSkipCalibrationWord: () => void
+  readonly onCancelCalibration: () => void
+  readonly onDismissCalibrationDone: () => void
+  readonly onResetCalibration: () => void
 }
 
 function formatArmState(
@@ -205,10 +212,16 @@ export function PoseCameraDock({
   gestureSource,
   voiceEnabled,
   micLevel,
+  calibration,
   onGestureSourceChange,
   onVoiceEnabledChange,
   onStartPose,
   onStopPose,
+  onStartCalibration,
+  onSkipCalibrationWord,
+  onCancelCalibration,
+  onDismissCalibrationDone,
+  onResetCalibration,
 }: PoseCameraDockProps) {
   const { locale, setLocale, messages, voiceLexicon } = useI18n()
   const [minimized, setMinimized] = useState(false)
@@ -392,6 +405,92 @@ export function PoseCameraDock({
                 />
               </div>
             </div>
+          ) : null}
+
+          {snapshot.voiceAvailable ? (
+            calibration.phase === 'noise' ? (
+              <div className="pixel-chip flex flex-col gap-1.5 bg-amber-50 p-2 text-[10px] text-amber-950">
+                <p className="font-bold">{messages.calibration.noisePrompt}</p>
+                <button
+                  type="button"
+                  onClick={onCancelCalibration}
+                  className="pixel-chip self-end cursor-pointer bg-slate-200 px-2 py-0.5 font-bold text-slate-700 hover:bg-slate-300"
+                >
+                  {messages.calibration.cancelButton}
+                </button>
+              </div>
+            ) : calibration.phase === 'word' && calibration.targetKeyword ? (
+              <div className="pixel-chip flex flex-col gap-1.5 bg-sky-50 p-2 text-[10px] text-sky-950">
+                <p className="font-bold">
+                  {messages.calibration.wordPrompt(
+                    calibration.stepIndex + 1,
+                    calibration.totalSteps,
+                    voiceLexicon.displayKeywords[calibration.targetKeyword],
+                  )}
+                </p>
+                <div className="flex justify-end gap-1">
+                  <button
+                    type="button"
+                    onClick={onSkipCalibrationWord}
+                    className="pixel-chip cursor-pointer bg-slate-200 px-2 py-0.5 font-bold text-slate-700 hover:bg-slate-300"
+                  >
+                    {messages.calibration.skipButton}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onCancelCalibration}
+                    className="pixel-chip cursor-pointer bg-slate-200 px-2 py-0.5 font-bold text-slate-700 hover:bg-slate-300"
+                  >
+                    {messages.calibration.cancelButton}
+                  </button>
+                </div>
+              </div>
+            ) : calibration.phase === 'done' && calibration.profile ? (
+              <div className="pixel-chip flex flex-col gap-1 bg-emerald-50 p-2 text-[10px] text-emerald-950">
+                <p className="font-bold">
+                  {messages.calibration.savedSummary(
+                    Object.keys(calibration.profile.customAliases).length,
+                  )}
+                </p>
+                <p className="text-emerald-800">
+                  {
+                    messages.calibration.micHealth[
+                      calibration.profile.micHealth
+                    ]
+                  }
+                </p>
+                <button
+                  type="button"
+                  onClick={onDismissCalibrationDone}
+                  className="pixel-chip self-end cursor-pointer bg-emerald-600 px-2 py-0.5 font-bold text-white hover:bg-emerald-500"
+                >
+                  {messages.calibration.doneButton}
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onStartCalibration}
+                  className="pixel-chip flex-1 cursor-pointer bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-200"
+                >
+                  {calibration.profile
+                    ? messages.calibration.activeProfileBadge(
+                        Object.keys(calibration.profile.customAliases).length,
+                      )
+                    : messages.calibration.startButton}
+                </button>
+                {calibration.profile ? (
+                  <button
+                    type="button"
+                    onClick={onResetCalibration}
+                    className="pixel-chip cursor-pointer bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-200"
+                  >
+                    {messages.calibration.resetButton}
+                  </button>
+                ) : null}
+              </div>
+            )
           ) : null}
 
           {isPoseRunning ? (

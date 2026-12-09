@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EN_VOICE_LEXICON, ID_VOICE_LEXICON } from '../../i18n'
 import {
+  computeAverageNoiseFloor,
   createBestVoiceRecognizer,
   createWebSpeechVoiceRecognizer,
   detectWebSpeechSupport,
+  evaluateMicHealth,
+  extractCalibrationToken,
   extractKeywordFromTranscript,
   extractMatchFromSpeechResult,
   levenshteinDistance,
@@ -270,6 +273,28 @@ describe('createWebSpeechVoiceRecognizer', () => {
     fake.emitResult([{ transcript: 'go left', confidence: 0.91 }], true)
     expect(recognizer.getLatestReading()?.keyword).toBe('kiri')
 
+    // Custom alias added via calibration takes effect immediately
+    recognizer.setCustomAliases({ berenti: 'stop' })
+    fake.emitResult([{ transcript: 'berenti', confidence: 0.85 }], true)
+    expect(recognizer.getLatestReading()?.keyword).toBe('stop')
+
     recognizer.dispose()
+  })
+})
+
+describe('voice calibration helpers', () => {
+  it('computes average noise floor and evaluates mic health', () => {
+    expect(computeAverageNoiseFloor([])).toBe(0)
+    expect(computeAverageNoiseFloor([0.1, 0.2, 0.3])).toBeCloseTo(0.2)
+    expect(evaluateMicHealth(0.08, 0.35)).toBe('ok')
+    expect(evaluateMicHealth(0.35, 0.5)).toBe('too_noisy')
+    expect(evaluateMicHealth(0.02, 0.02)).toBe('too_quiet')
+  })
+
+  it('extracts clean calibration tokens from raw transcripts', () => {
+    expect(extractCalibrationToken('  Staf! ')).toBe('staf')
+    expect(extractCalibrationToken('belok kiri.')).toBe('kiri')
+    expect(extractCalibrationToken('a')).toBeNull()
+    expect(extractCalibrationToken('')).toBeNull()
   })
 })
