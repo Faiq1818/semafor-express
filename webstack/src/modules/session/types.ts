@@ -4,6 +4,11 @@ import type {
   GestureIntent,
   ValidationMode,
 } from '../control'
+import type {
+  SessionErrorCode,
+  VoiceErrorCode,
+  VoiceUnavailableReasonCode,
+} from '../i18n'
 import type { PoseEvaluation } from '../pose/domain'
 import type { PoseDetectionResult } from '../pose/port'
 import type { VoiceAdapterStatus, VoiceReading } from '../voice'
@@ -12,7 +17,8 @@ export type SessionStatus = 'idle' | 'loading' | 'running' | 'error'
 
 export interface SessionSnapshot {
   readonly status: SessionStatus
-  readonly errorMessage: string | null
+  readonly errorCode: SessionErrorCode | null
+  readonly errorDetail: string | null
   readonly validationMode: ValidationMode
   readonly rawGesture: GestureIntent | null
   readonly candidateGesture: GestureIntent | null
@@ -22,9 +28,10 @@ export interface SessionSnapshot {
   readonly voiceReading: VoiceReading | null
   readonly voiceAdapterKind: string
   readonly voiceAvailable: boolean
+  readonly voiceSpeechLang: string
   readonly voiceStatus: VoiceAdapterStatus
-  readonly voiceErrorMessage: string | null
-  readonly voiceUnavailableReason: string | null
+  readonly voiceErrorCode: VoiceErrorCode | null
+  readonly voiceUnavailableCode: VoiceUnavailableReasonCode | null
   readonly decision: CommandDecision
   /** Non-null only on the edge frame when a newly accepted action should fire. */
   readonly dispatchedAction: ExecutableTrainAction | null

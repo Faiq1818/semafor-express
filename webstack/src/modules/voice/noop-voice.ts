@@ -1,7 +1,5 @@
+import type { VoiceUnavailableReasonCode } from '../i18n'
 import type { VoiceRecognizerPort } from './port'
-
-const DEFAULT_UNAVAILABLE_REASON =
-  'Pengenalan suara tidak tersedia (fallback no-op).'
 
 /**
  * No-op voice adapter used as a safe fallback when Web Speech API is
@@ -9,16 +7,24 @@ const DEFAULT_UNAVAILABLE_REASON =
  * microphone capture and always reports `null`.
  */
 export function createNoopVoiceRecognizer(
-  unavailableReason: string = DEFAULT_UNAVAILABLE_REASON,
+  unavailableReasonCode: VoiceUnavailableReasonCode = 'fallback_noop',
 ): VoiceRecognizerPort {
+  let speechLang = ''
+
   return {
     kind: 'noop',
     available: false,
-    unavailableReason,
+    unavailableReasonCode,
+    getSpeechLang() {
+      return speechLang
+    },
+    setLexicon(lexicon) {
+      speechLang = lexicon.speechLang
+    },
     getStatus() {
       return 'unavailable'
     },
-    getErrorMessage() {
+    getErrorCode() {
       return null
     },
     async init() {

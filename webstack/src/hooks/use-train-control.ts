@@ -6,8 +6,11 @@ import type {
   GestureSource,
   ValidationMode,
 } from '#/modules/control'
+import { ID_VOICE_LEXICON } from '#/modules/i18n'
+import type { SessionErrorCode, VoiceLexicon } from '#/modules/i18n'
 import { createKeyboardHoldTracker, mapKeyToGesture } from '#/modules/keyboard'
 import {
+  CameraStreamError,
   clearPoseOverlay,
   createMediaPipePoseDetector,
   drawPoseOverlay,
@@ -33,10 +36,12 @@ const MIN_INFERENCE_INTERVAL_MS = 1000 / TARGET_INFERENCE_FPS
 function createIdleSnapshot(
   validationMode: ValidationMode,
   support: VoiceSupportReport,
+  lexicon: VoiceLexicon,
 ): SessionSnapshot {
   return {
     status: 'idle',
-    errorMessage: null,
+    errorCode: null,
+    errorDetail: null,
     validationMode,
     rawGesture: null,
     candidateGesture: null,
@@ -46,9 +51,10 @@ function createIdleSnapshot(
     voiceReading: null,
     voiceAdapterKind: support.supported ? 'web-speech' : 'noop',
     voiceAvailable: support.supported,
+    voiceSpeechLang: support.supported ? lexicon.speechLang : '',
     voiceStatus: support.supported ? 'idle' : 'unavailable',
-    voiceErrorMessage: null,
-    voiceUnavailableReason: support.reason,
+    voiceErrorCode: null,
+    voiceUnavailableCode: support.reasonCode,
     decision: validateCommand({ gesture: null, voice: null }, validationMode),
     dispatchedAction: null,
     inferenceTimeMs: 0,
@@ -60,6 +66,7 @@ export interface GamePoseSink {
   readonly onLivePose?: (input: LivePoseInput) => void
   readonly onCommand?: (command: SemaphoreCommand) => void
   readonly onCameraStop?: () => void
+  readonly voiceLexicon?: VoiceLexicon
 }
 
 export interface UseTrainControlResult {
@@ -77,17 +84,17 @@ export interface UseTrainControlResult {
 
 /**
  * Composition root coordinating mutually exclusive gesture sources
- * (`keyboard` vs `pose`) combined with an independent `voiceEnabled` toggle:
- * - Keyboard only
- * - Keyboard (hold) + Voice (Rule 5 validation without MediaPipe)
- * - Pose only
- * - Pose + Voice (full Rule 5 multimodal validation)
+ * (`keyboard` vs `pose`) combined with an independent `voiceEnabled` toggle
+ * and live locale-aware voice lexicon updates.
  */
 export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
+  const activeLexicon = sink?.voiceLexicon ?? ID_VOICE_LEXICON
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sinkRef = useRef<GamePoseSink | undefined>(sink)
   sinkRef.current = sink
+  const lexiconRef = useRef<VoiceLexicon>(activeLexicon)
+  lexiconRef.current = activeLexicon
 
   const voiceSupportRef = useRef<VoiceSupportReport | null>(null)
   voiceSupportRef.current ??= detectWebSpeechSupport()
@@ -111,18 +118,32 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
   const [voiceEnabled, setVoiceEnabledState] = useState(false)
   const [micLevel, setMicLevel] = useState(0)
   const [snapshot, setSnapshot] = useState<SessionSnapshot>(() =>
-    createIdleSnapshot('pose_only', voiceSupportRef.current!),
+    createIdleSnapshot('pose_only', voiceSupportRef.current!, activeLexicon),
   )
 
   const ensureSession =
     useCallback((): TrainControlSession<HTMLVideoElement> => {
       sessionRef.current ??= createTrainControlSession({
         poseDetector: createMediaPipePoseDetector(),
-        voiceRecognizer: createBestVoiceRecognizer(),
+        voiceRecognizer: createBestVoiceRecognizer({
+          webSpeech: { lexicon: lexiconRef.current },
+        }),
         initialValidationMode: voiceEnabledRef.current ? 'strict' : 'pose_only',
       })
       return sessionRef.current
     }, [])
+
+  // Sync live voice recognition language & fuzzy lexicon when UI locale changes.
+  useEffect(() => {
+    if (sessionRef.current) {
+      setSnapshot(sessionRef.current.setVoiceLexicon(activeLexicon))
+      return
+    }
+    setSnapshot((prev) => ({
+      ...prev,
+      voiceSpeechLang: prev.voiceAvailable ? activeLexicon.speechLang : '',
+    }))
+  }, [activeLexicon])
 
   const evaluateKeyboardGesture = useCallback(
     (gesture: GestureIntent | null, timestampMs: number) => {
@@ -169,13 +190,15 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
       setSnapshot({
         ...next,
         status: 'idle',
-        errorMessage: null,
+        errorCode: null,
+        errorDetail: null,
       })
     } else {
       setSnapshot(
         createIdleSnapshot(
           voiceEnabledRef.current ? 'strict' : 'pose_only',
           voiceSupportRef.current!,
+          lexiconRef.current,
         ),
       )
     }
@@ -198,7 +221,8 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
     setSnapshot((prev) => ({
       ...prev,
       status: 'loading',
-      errorMessage: null,
+      errorCode: null,
+      errorDetail: null,
     }))
 
     try {
@@ -285,14 +309,23 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
       stopWebcamStream(videoRef.current, streamRef.current)
       streamRef.current = null
       sinkRef.current?.onCameraStop?.()
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'Gagal memulai kamera atau MediaPipe.'
+
+      const errorCode: SessionErrorCode =
+        error instanceof CameraStreamError
+          ? error.code
+          : 'camera_or_mediapipe_failed'
+      const errorDetail =
+        error instanceof CameraStreamError
+          ? null
+          : error instanceof Error
+            ? error.message
+            : null
+
       setSnapshot((prev) => ({
         ...prev,
         status: 'error',
-        errorMessage: message,
+        errorCode,
+        errorDetail,
       }))
     }
   }, [ensureSession, stopPoseLoop])
@@ -370,7 +403,6 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
     [ensureSession, evaluateKeyboardGesture],
   )
 
-  // Keyboard hold listener: active strictly when gestureSource === 'keyboard'.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (gestureSourceRef.current !== 'keyboard') {

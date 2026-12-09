@@ -1,3 +1,5 @@
+import type { VoiceUnavailableReasonCode } from '../i18n'
+
 /**
  * Minimal typed surface for the browser Web Speech API (`SpeechRecognition` /
  * `webkitSpeechRecognition`), avoiding reliance on inconsistent DOM typings
@@ -53,7 +55,7 @@ export interface VoiceSupportReport {
   readonly supported: boolean
   readonly variant: SpeechApiVariant
   readonly constructor: SpeechRecognitionConstructor | null
-  readonly reason: string | null
+  readonly reasonCode: VoiceUnavailableReasonCode | null
 }
 
 export interface SpeechSupportEnvironment {
@@ -71,7 +73,7 @@ function getGlobalEnvironment(): SpeechSupportEnvironment | null {
 
 /**
  * Pure feature detection for browser Web Speech API support.
- * Returns a structured report without throwing in SSR, Firefox, or insecure origins.
+ * Returns typed reason codes without throwing in SSR, Firefox, or insecure origins.
  */
 export function detectWebSpeechSupport(
   env: SpeechSupportEnvironment | null = getGlobalEnvironment(),
@@ -81,7 +83,7 @@ export function detectWebSpeechSupport(
       supported: false,
       variant: 'none',
       constructor: null,
-      reason: 'Lingkungan browser tidak tersedia.',
+      reasonCode: 'no_window',
     }
   }
 
@@ -90,7 +92,7 @@ export function detectWebSpeechSupport(
       supported: false,
       variant: 'none',
       constructor: null,
-      reason: 'Web Speech API membutuhkan HTTPS atau localhost.',
+      reasonCode: 'insecure_context',
     }
   }
 
@@ -99,7 +101,7 @@ export function detectWebSpeechSupport(
       supported: true,
       variant: 'standard',
       constructor: env.SpeechRecognition,
-      reason: null,
+      reasonCode: null,
     }
   }
 
@@ -108,7 +110,7 @@ export function detectWebSpeechSupport(
       supported: true,
       variant: 'webkit',
       constructor: env.webkitSpeechRecognition,
-      reason: null,
+      reasonCode: null,
     }
   }
 
@@ -116,6 +118,6 @@ export function detectWebSpeechSupport(
     supported: false,
     variant: 'none',
     constructor: null,
-    reason: 'Browser ini tidak mendukung Web Speech API.',
+    reasonCode: 'unsupported_browser',
   }
 }

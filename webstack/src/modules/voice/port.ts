@@ -1,4 +1,9 @@
 import type { VoiceKeyword } from '../control'
+import type {
+  VoiceErrorCode,
+  VoiceLexicon,
+  VoiceUnavailableReasonCode,
+} from '../i18n'
 
 export type VoiceAdapterStatus = 'idle' | 'listening' | 'unavailable' | 'error'
 
@@ -15,20 +20,22 @@ export type VoiceListener = (reading: VoiceReading) => void
 
 export type VoiceStatusListener = (
   status: VoiceAdapterStatus,
-  errorMessage: string | null,
+  errorCode: VoiceErrorCode | null,
 ) => void
 
 /**
  * Port interface for any voice backend (Web Speech API, local browser
- * keyword spotting, or no-op fallback). Keeps audio processing decoupled
- * from pose detection, session orchestration, and the game engine.
+ * keyword spotting, or no-op fallback). Reports typed error/unavailable codes
+ * so presentation copy stays strictly inside `modules/i18n`.
  */
 export interface VoiceRecognizerPort {
   readonly kind: string
   readonly available: boolean
-  readonly unavailableReason: string | null
+  readonly unavailableReasonCode: VoiceUnavailableReasonCode | null
+  getSpeechLang: () => string
+  setLexicon: (lexicon: VoiceLexicon) => void
   getStatus: () => VoiceAdapterStatus
-  getErrorMessage: () => string | null
+  getErrorCode: () => VoiceErrorCode | null
   init: () => Promise<void>
   start: () => Promise<void>
   stop: () => void

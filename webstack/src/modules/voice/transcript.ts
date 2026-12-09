@@ -1,47 +1,8 @@
 import { normalizeVoiceKeyword } from '../control'
 import type { VoiceKeyword } from '../control'
+import { ID_VOICE_LEXICON } from '../i18n'
+import type { VoiceLexicon } from '../i18n'
 import type { SpeechRecognitionResultLike } from './support'
-
-const CANONICAL_KEYWORDS: readonly VoiceKeyword[] = [
-  'kanan',
-  'kiri',
-  'stop',
-  'jalan',
-]
-
-/**
- * Phonetic aliases commonly produced by Indonesian Web Speech recognition
- * for our 4 closed command keywords. Kept mutually exclusive so commands
- * cannot collide.
- */
-const VOICE_KEYWORD_ALIASES: Readonly<Record<string, VoiceKeyword>> = {
-  kanan: 'kanan',
-  kanannya: 'kanan',
-  kahanan: 'kanan',
-  tanan: 'kanan',
-  kalan: 'kanan',
-  ganan: 'kanan',
-  kiri: 'kiri',
-  kirinya: 'kiri',
-  kirim: 'kiri',
-  giri: 'kiri',
-  ciri: 'kiri',
-  diri: 'kiri',
-  stop: 'stop',
-  setop: 'stop',
-  stok: 'stop',
-  staf: 'stop',
-  stob: 'stop',
-  stap: 'stop',
-  top: 'stop',
-  berhenti: 'stop',
-  henti: 'stop',
-  jalan: 'jalan',
-  berjalan: 'jalan',
-  jalani: 'jalan',
-  jalam: 'jalan',
-  maju: 'jalan',
-}
 
 export interface ExtractedVoiceMatch {
   readonly keyword: VoiceKeyword | null
@@ -51,7 +12,6 @@ export interface ExtractedVoiceMatch {
 
 /**
  * Computes Levenshtein edit distance between two short lowercase strings.
- * Safe for our 4 canonical keywords because pairwise distances are all >= 4.
  */
 export function levenshteinDistance(a: string, b: string): number {
   if (a === b) {
@@ -86,6 +46,7 @@ export function levenshteinDistance(a: string, b: string): number {
 
 function matchToken(
   token: string,
+  lexicon: VoiceLexicon,
   customAliases?: Readonly<Record<string, VoiceKeyword>>,
 ): VoiceKeyword | null {
   const exact = normalizeVoiceKeyword(token)
@@ -97,18 +58,20 @@ function matchToken(
     return customAliases[token]
   }
 
-  if (token in VOICE_KEYWORD_ALIASES) {
-    return VOICE_KEYWORD_ALIASES[token]
+  if (token in lexicon.aliases) {
+    return lexicon.aliases[token]
   }
 
-  // Fuzzy fallback (edit distance <= 1) for single-letter STT slips on >= 3-char tokens.
+  // Fuzzy fallback (edit distance <= 1) only for words of length >= 3 so
+  // very short words (e.g. English "go") cannot collide with "no"/"so".
   if (token.length >= 3) {
-    for (const candidate of CANONICAL_KEYWORDS) {
+    for (const entry of lexicon.canonicalWords) {
       if (
-        Math.abs(token.length - candidate.length) <= 1 &&
-        levenshteinDistance(token, candidate) <= 1
+        entry.word.length >= 3 &&
+        Math.abs(token.length - entry.word.length) <= 1 &&
+        levenshteinDistance(token, entry.word) <= 1
       ) {
-        return candidate
+        return entry.keyword
       }
     }
   }
@@ -118,10 +81,11 @@ function matchToken(
 
 /**
  * Extracts the most recently spoken valid command keyword from a raw STT
- * transcript by scanning tokens from right to left.
+ * transcript using the active locale's `VoiceLexicon`, scanning right-to-left.
  */
 export function extractKeywordFromTranscript(
   rawTranscript: string | null | undefined,
+  lexicon: VoiceLexicon = ID_VOICE_LEXICON,
   customAliases?: Readonly<Record<string, VoiceKeyword>>,
 ): VoiceKeyword | null {
   if (!rawTranscript) {
@@ -139,7 +103,7 @@ export function extractKeywordFromTranscript(
 
   const tokens = cleaned.split(/\s+/)
   for (let i = tokens.length - 1; i >= 0; i -= 1) {
-    const matched = matchToken(tokens[i], customAliases)
+    const matched = matchToken(tokens[i], lexicon, customAliases)
     if (matched) {
       return matched
     }
@@ -150,11 +114,12 @@ export function extractKeywordFromTranscript(
 
 /**
  * Scans all recognition alternatives (ordered by engine confidence) and returns
- * the first alternative containing a valid command keyword; otherwise returns
- * the primary transcript with `keyword: null` for UI visibility.
+ * the first alternative containing a valid command keyword for the active locale;
+ * otherwise returns the primary transcript with `keyword: null` for UI visibility.
  */
 export function extractMatchFromSpeechResult(
   result: SpeechRecognitionResultLike,
+  lexicon: VoiceLexicon = ID_VOICE_LEXICON,
   customAliases?: Readonly<Record<string, VoiceKeyword>>,
 ): ExtractedVoiceMatch | null {
   if (result.length === 0) {
@@ -180,7 +145,11 @@ export function extractMatchFromSpeechResult(
       fallbackConfidence = alternative.confidence
     }
 
-    const keyword = extractKeywordFromTranscript(transcript, customAliases)
+    const keyword = extractKeywordFromTranscript(
+      transcript,
+      lexicon,
+      customAliases,
+    )
     if (keyword) {
       return {
         keyword,

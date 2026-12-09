@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EN_VOICE_LEXICON, ID_VOICE_LEXICON } from '../../i18n'
 import {
   createBestVoiceRecognizer,
   createWebSpeechVoiceRecognizer,
@@ -83,7 +84,7 @@ describe('detectWebSpeechSupport', () => {
     ).toMatchObject({
       supported: true,
       variant: 'standard',
-      reason: null,
+      reasonCode: null,
     })
 
     expect(
@@ -94,7 +95,7 @@ describe('detectWebSpeechSupport', () => {
     ).toMatchObject({
       supported: true,
       variant: 'webkit',
-      reason: null,
+      reasonCode: null,
     })
   })
 
@@ -124,7 +125,25 @@ describe('transcript keyword extraction', () => {
     expect(extractKeywordFromTranscript('jalan terus')).toBe('jalan')
     expect(extractKeywordFromTranscript('calan')).toBe('jalan')
     expect(extractKeywordFromTranscript('kanan lalu kiri')).toBe('kiri')
-    expect(extractKeywordFromTranscript('halo dunia')).toBeNull()
+    expect(
+      extractKeywordFromTranscript('halo dunia', ID_VOICE_LEXICON),
+    ).toBeNull()
+  })
+
+  it('extracts English keywords, aliases, and fuzzy slips without short-word collisions', () => {
+    expect(extractKeywordFromTranscript('turn right', EN_VOICE_LEXICON)).toBe(
+      'kanan',
+    )
+    expect(extractKeywordFromTranscript('righ', EN_VOICE_LEXICON)).toBe('kanan')
+    expect(extractKeywordFromTranscript('lift', EN_VOICE_LEXICON)).toBe('kiri')
+    expect(extractKeywordFromTranscript('leff', EN_VOICE_LEXICON)).toBe('kiri')
+    expect(extractKeywordFromTranscript('halt now', EN_VOICE_LEXICON)).toBe(
+      'stop',
+    )
+    expect(extractKeywordFromTranscript('go', EN_VOICE_LEXICON)).toBe('jalan')
+    // 2-letter non-command words must not fuzzy-match "go"
+    expect(extractKeywordFromTranscript('no', EN_VOICE_LEXICON)).toBeNull()
+    expect(extractKeywordFromTranscript('so', EN_VOICE_LEXICON)).toBeNull()
   })
 
   it('falls back to secondary alternatives when primary has no keyword', () => {
@@ -231,7 +250,25 @@ describe('createWebSpeechVoiceRecognizer', () => {
     vi.advanceTimersByTime(2000)
     expect(fake.startCalls).toBe(2)
     expect(recognizer.getStatus()).toBe('error')
-    expect(recognizer.getErrorMessage()).toContain('mikrofon')
+    expect(recognizer.getErrorCode()).toBe('not_allowed')
+
+    recognizer.dispose()
+  })
+
+  it('updates recognition language and lexicon live via setLexicon()', async () => {
+    const recognizer = createWebSpeechVoiceRecognizer(FakeSpeechRecognition, {
+      lexicon: ID_VOICE_LEXICON,
+    })
+    await recognizer.start()
+    const fake = FakeSpeechRecognition.latest!
+    expect(fake.lang).toBe('id-ID')
+
+    recognizer.setLexicon(EN_VOICE_LEXICON)
+    expect(fake.lang).toBe('en-US')
+    expect(recognizer.getSpeechLang()).toBe('en-US')
+
+    fake.emitResult([{ transcript: 'go left', confidence: 0.91 }], true)
+    expect(recognizer.getLatestReading()?.keyword).toBe('kiri')
 
     recognizer.dispose()
   })

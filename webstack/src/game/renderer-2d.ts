@@ -12,6 +12,7 @@ import type { TrackLayout } from './track-layout'
 import type { Train2D } from './train-2d'
 import type {
   BranchName,
+  GameLabels,
   Point2D,
   SegmentName,
   SignalState,
@@ -93,6 +94,7 @@ export interface RenderFrameState {
   gateProgress: number
   stationFlash: Record<BranchName, number>
   dangerPairs: Array<[Train2D, Train2D]>
+  labels?: GameLabels
 }
 
 /**
@@ -233,10 +235,10 @@ export class Renderer2D {
     ctx.translate(ox, oy)
     ctx.scale(view.scale, view.scale)
 
-    this._drawStationLabels(ctx)
-    this._drawSignalLabel(ctx, signalState)
+    this._drawStationLabels(ctx, state.labels)
+    this._drawSignalLabel(ctx, signalState, state.labels)
     signalman.drawSprite(ctx, { switchDirection, signalState, time })
-    signalman.drawCommandBadge(ctx)
+    signalman.drawCommandBadge(ctx, state.labels?.commandBadges)
 
     for (const [a, b] of dangerPairs) {
       this._drawDangerIcon(ctx, a.head, b.head)
@@ -251,7 +253,7 @@ export class Renderer2D {
     fx.drawPopups(ctx)
 
     for (const tg of telegraphs) {
-      this._drawTelegraph(ctx, tg, time)
+      this._drawTelegraph(ctx, tg, time, state.labels)
     }
 
     ctx.restore()
@@ -610,17 +612,24 @@ export class Renderer2D {
     }
   }
 
-  private _drawStationLabels(ctx: CanvasRenderingContext2D): void {
+  private _drawStationLabels(
+    ctx: CanvasRenderingContext2D,
+    labels?: GameLabels,
+  ): void {
     ctx.save()
     ctx.font = '10px "Press Start 2P", monospace'
     ctx.textAlign = 'center'
     for (const key of ['LEFT', 'RIGHT'] as const) {
       const st = STATIONS[key]
+      const text =
+        key === 'LEFT'
+          ? (labels?.stationLeft ?? st.label)
+          : (labels?.stationRight ?? st.label)
       const labelX = key === 'LEFT' ? st.x - 102 : st.x + 102
       ctx.fillStyle = '#1c120c'
-      ctx.fillText(st.label, labelX + 2, st.y + 92)
+      ctx.fillText(text, labelX + 2, st.y + 92)
       ctx.fillStyle = st.color
-      ctx.fillText(st.label, labelX, st.y + 90)
+      ctx.fillText(text, labelX, st.y + 90)
     }
     ctx.restore()
   }
@@ -665,16 +674,20 @@ export class Renderer2D {
   private _drawSignalLabel(
     ctx: CanvasRenderingContext2D,
     signalState: SignalState,
+    labels?: GameLabels,
   ): void {
     const isStop = signalState === 'STOP'
+    const text = isStop
+      ? (labels?.signalStop ?? 'STOP')
+      : (labels?.signalGo ?? 'JALAN')
     ctx.save()
     ctx.font = '10px "Press Start 2P", monospace'
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = '#1c120c'
-    ctx.fillText(isStop ? 'STOP' : 'JALAN', 698, SIGNAL_STOP_Y + 2)
+    ctx.fillText(text, 698, SIGNAL_STOP_Y + 2)
     ctx.fillStyle = isStop ? '#fecaca' : '#bbf7d0'
-    ctx.fillText(isStop ? 'STOP' : 'JALAN', 696, SIGNAL_STOP_Y)
+    ctx.fillText(text, 696, SIGNAL_STOP_Y)
     ctx.restore()
   }
 
@@ -896,22 +909,32 @@ export class Renderer2D {
     ctx: CanvasRenderingContext2D,
     tg: TelegraphItem,
     time: number,
+    labels?: GameLabels,
   ): void {
     const progress = 1 - Math.max(0, tg.remaining / tg.duration)
     const bob = Math.sin(time * 14) > 0 ? 0 : -2
 
     let x = 600
     let y = 54 + bob
-    let label = tg.kind === 'BLUE' ? '< BIRU' : 'KUNING >'
+    let label =
+      tg.kind === 'BLUE'
+        ? (labels?.telegraphBlue ?? '< BIRU')
+        : (labels?.telegraphAmber ?? 'KUNING >')
     let color = tg.kind === 'BLUE' ? '#0284c7' : '#d97706'
 
     if (tg.kind === 'CROSS') {
       x = tg.initialSegment === 'CROSS_EW' ? WORLD_W - 84 : 84
       y = CROSSING_Y - 58 + bob
-      label = tg.initialSegment === 'CROSS_EW' ? '< LINTAS' : 'LINTAS >'
+      label =
+        tg.initialSegment === 'CROSS_EW'
+          ? (labels?.telegraphCrossLeft ?? '< LINTAS')
+          : (labels?.telegraphCrossRight ?? 'LINTAS >')
       color = '#dc2626'
     } else if (tg.express) {
-      label = tg.kind === 'BLUE' ? 'FAST <' : 'FAST >'
+      label =
+        tg.kind === 'BLUE'
+          ? (labels?.telegraphExpressLeft ?? 'FAST <')
+          : (labels?.telegraphExpressRight ?? 'FAST >')
     }
 
     const w = 136
