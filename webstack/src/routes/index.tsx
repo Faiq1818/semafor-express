@@ -115,25 +115,28 @@ function Home() {
     engineRef.current?.clearLivePose()
   }, [])
 
-  const poseControl = useTrainControl({
+  const trainControl = useTrainControl({
     onLivePose: handleLivePose,
     onCommand: handleCommand,
     onCameraStop: handleCameraStop,
   })
 
+  // Restart shortcut remains available across all control modes.
+  // Direction keys (A/D/S/W) are managed exclusively by useTrainControl when
+  // gestureSource === 'keyboard'.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase()
-      if (key === 'a' || key === 'arrowleft') handleCommand('LEFT')
-      else if (key === 'd' || key === 'arrowright') handleCommand('RIGHT')
-      else if (key === 's' || key === 'arrowdown') handleCommand('STOP')
-      else if (key === 'w' || key === 'arrowup') handleCommand('GO')
-      else if (key === 'r') handleStart()
+      if (e.key.toLowerCase() === 'r') {
+        handleStart()
+      }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [handleCommand, handleStart])
+  }, [handleStart])
+
+  const manualClickAllowed =
+    trainControl.gestureSource === 'keyboard' && !trainControl.voiceEnabled
 
   return (
     <div className="relative h-full w-full overflow-hidden">
@@ -182,9 +185,18 @@ function Home() {
 
       {/* Bottom-Left Minimalist White Pixel Controls */}
       <aside className="pixel-card fixed bottom-4 left-4 z-10 hidden w-64 p-3.5 md:block">
-        <h2 className="font-pixel-head mb-2.5 text-[9px] tracking-wider text-slate-500 uppercase">
-          Semafor & Tujuan
-        </h2>
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <h2 className="font-pixel-head text-[9px] tracking-wider text-slate-500 uppercase">
+            Semafor & Tujuan
+          </h2>
+          {!manualClickAllowed ? (
+            <span className="text-[9px] font-bold text-slate-400 uppercase">
+              {trainControl.gestureSource === 'pose'
+                ? 'Mode Pose'
+                : 'Hold + Suara'}
+            </span>
+          ) : null}
+        </div>
 
         <ul className="flex flex-col gap-1.5">
           {COMMAND_ITEMS.map((item) => {
@@ -198,8 +210,13 @@ function Home() {
               <li key={item.cmd}>
                 <button
                   type="button"
+                  disabled={!manualClickAllowed}
                   onClick={() => handleCommand(item.cmd)}
-                  className={`pixel-chip flex w-full cursor-pointer items-center gap-2.5 px-2 py-1.5 text-left transition-transform active:translate-x-0.5 active:translate-y-0.5 ${
+                  className={`pixel-chip flex w-full items-center gap-2.5 px-2 py-1.5 text-left transition-transform disabled:cursor-default disabled:opacity-80 ${
+                    manualClickAllowed
+                      ? 'cursor-pointer active:translate-x-0.5 active:translate-y-0.5'
+                      : ''
+                  } ${
                     active
                       ? 'bg-sky-100 text-slate-900'
                       : 'bg-slate-100 text-slate-900 hover:bg-slate-200'
@@ -235,16 +252,23 @@ function Home() {
         </div>
       </aside>
 
-      {/* Bottom-Right Pixel Pose Camera Dock */}
+      {/* Bottom-Right Pixel Control Dock (Keyboard / Pose + Voice toggle) */}
       <PoseCameraDock
-        videoRef={poseControl.videoRef}
-        canvasRef={poseControl.canvasRef}
-        snapshot={poseControl.snapshot}
-        onStart={() => {
-          void poseControl.start()
+        videoRef={trainControl.videoRef}
+        canvasRef={trainControl.canvasRef}
+        snapshot={trainControl.snapshot}
+        gestureSource={trainControl.gestureSource}
+        voiceEnabled={trainControl.voiceEnabled}
+        onGestureSourceChange={(source) => {
+          void trainControl.setGestureSource(source)
         }}
-        onStop={poseControl.stop}
-        onValidationModeChange={poseControl.setValidationMode}
+        onVoiceEnabledChange={(enabled) => {
+          void trainControl.setVoiceEnabled(enabled)
+        }}
+        onStartPose={() => {
+          void trainControl.startPose()
+        }}
+        onStopPose={trainControl.stopPose}
       />
 
       {/* Start / Game Over Pixel White Modal */}
@@ -259,7 +283,7 @@ function Home() {
             <p className="mb-5 text-xs leading-relaxed text-slate-500">
               {snapshot.state === 'GAME_OVER'
                 ? `Skor: ${snapshot.score} · Wave ${snapshot.wave} · ${snapshot.clearedCount} kereta selamat · Max Combo x${snapshot.maxCombo}.`
-                : 'Arahkan Kereta Biru ke Kiri [A] dan Kereta Kuning ke Kanan [D]. Tahan dengan STOP [S] saat kereta merah melintas, lalu JALAN [W]. Anda juga bisa mengaktifkan Kamera Pose di pojok kanan bawah.'}
+                : 'Arahkan Kereta Biru ke Kiri [A] dan Kereta Kuning ke Kanan [D]. Tahan dengan STOP [S] saat kereta merah melintas, lalu JALAN [W]. Pilih kombinasi Keyboard / Pose dan Suara di pojok kanan bawah.'}
             </p>
             <button
               type="button"

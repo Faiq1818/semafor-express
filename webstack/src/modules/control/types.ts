@@ -1,5 +1,7 @@
 export type GestureIntent = 'turn_right' | 'turn_left' | 'stop' | 'start'
 
+export type GestureSource = 'keyboard' | 'pose'
+
 export type VoiceKeyword = 'kanan' | 'kiri' | 'stop' | 'jalan'
 
 export type TrainAction =

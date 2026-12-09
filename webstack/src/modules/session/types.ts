@@ -6,7 +6,7 @@ import type {
 } from '../control'
 import type { PoseEvaluation } from '../pose/domain'
 import type { PoseDetectionResult } from '../pose/port'
-import type { VoiceReading } from '../voice'
+import type { VoiceAdapterStatus, VoiceReading } from '../voice'
 
 export type SessionStatus = 'idle' | 'loading' | 'running' | 'error'
 
@@ -21,6 +21,10 @@ export interface SessionSnapshot {
   readonly poseEvaluation: PoseEvaluation | null
   readonly voiceReading: VoiceReading | null
   readonly voiceAdapterKind: string
+  readonly voiceAvailable: boolean
+  readonly voiceStatus: VoiceAdapterStatus
+  readonly voiceErrorMessage: string | null
+  readonly voiceUnavailableReason: string | null
   readonly decision: CommandDecision
   /** Non-null only on the edge frame when a newly accepted action should fire. */
   readonly dispatchedAction: ExecutableTrainAction | null

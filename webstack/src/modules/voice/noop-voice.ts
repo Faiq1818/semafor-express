@@ -1,14 +1,28 @@
 import type { VoiceRecognizerPort } from './port'
 
+const DEFAULT_UNAVAILABLE_REASON =
+  'Pengenalan suara tidak tersedia (fallback no-op).'
+
 /**
- * No-op voice adapter used while speech recognition is deferred.
- * Performs no microphone capture and always reports `null`.
+ * No-op voice adapter used as a safe fallback when Web Speech API is
+ * unavailable (e.g., Firefox or unsupported environments). Performs zero
+ * microphone capture and always reports `null`.
  */
-export function createNoopVoiceRecognizer(): VoiceRecognizerPort {
+export function createNoopVoiceRecognizer(
+  unavailableReason: string = DEFAULT_UNAVAILABLE_REASON,
+): VoiceRecognizerPort {
   return {
     kind: 'noop',
+    available: false,
+    unavailableReason,
+    getStatus() {
+      return 'unavailable'
+    },
+    getErrorMessage() {
+      return null
+    },
     async init() {
-      // Intentionally no-op until a speech backend is selected.
+      // Intentionally no-op.
     },
     async start() {
       // Intentionally no-op.
