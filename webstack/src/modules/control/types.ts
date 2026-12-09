@@ -1,5 +1,7 @@
 export type GestureIntent = 'turn_right' | 'turn_left' | 'stop' | 'start'
 
+export type GestureSource = 'keyboard' | 'pose'
+
 export type VoiceKeyword = 'kanan' | 'kiri' | 'stop' | 'jalan'
 
 export type TrainAction =
@@ -18,9 +20,6 @@ export interface CommandRule {
   readonly gesture: GestureIntent
   readonly expectedVoice: VoiceKeyword
   readonly action: ExecutableTrainAction
-  readonly label: string
-  readonly gestureDescription: string
-  readonly actionDescription: string
 }
 
 export interface CommandValidationInput {

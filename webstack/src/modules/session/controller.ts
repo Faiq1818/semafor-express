@@ -1,9 +1,19 @@
 import { validateCommand } from '../control'
-import type { ExecutableTrainAction, ValidationMode } from '../control'
+import type {
+  ExecutableTrainAction,
+  GestureIntent,
+  ValidationMode,
+  VoiceKeyword,
+} from '../control'
+import type { VoiceLexicon } from '../i18n'
 import { createGestureStabilizer } from '../pose/domain'
 import type { GestureStabilizer } from '../pose/domain'
 import type { PoseDetectorPort } from '../pose/port'
-import type { VoiceRecognizerPort } from '../voice'
+import type {
+  VoiceListener,
+  VoiceRecognizerPort,
+  VoiceStatusListener,
+} from '../voice'
 import type { FrameTelemetry, SessionSnapshot } from './types'
 
 export interface TrainControlSessionDependencies<TFrame> {
@@ -15,22 +25,35 @@ export interface TrainControlSessionDependencies<TFrame> {
 
 export interface TrainControlSession<TFrame> {
   init: () => Promise<void>
+  initPose: () => Promise<void>
+  initVoice: () => Promise<void>
   startVoice: () => Promise<void>
   stopVoice: () => void
+  setVoiceLexicon: (lexicon: VoiceLexicon) => SessionSnapshot
+  setVoiceCustomAliases: (
+    aliases: Readonly<Record<string, VoiceKeyword>>,
+  ) => void
+  subscribeVoice: (listener: VoiceListener) => () => void
+  subscribeVoiceStatus: (listener: VoiceStatusListener) => () => void
   setValidationMode: (mode: ValidationMode) => SessionSnapshot
   processFrame: (frame: TFrame, timestampMs: number) => FrameTelemetry
+  processExternalGesture: (
+    gesture: GestureIntent | null,
+    timestampMs: number,
+  ) => SessionSnapshot
   getSnapshot: () => SessionSnapshot
   reset: () => void
   dispose: () => void
 }
 
 function createInitialSnapshot(
-  voiceAdapterKind: string,
+  voice: VoiceRecognizerPort,
   validationMode: ValidationMode,
 ): SessionSnapshot {
   return {
     status: 'idle',
-    errorMessage: null,
+    errorCode: null,
+    errorDetail: null,
     validationMode,
     rawGesture: null,
     candidateGesture: null,
@@ -38,7 +61,12 @@ function createInitialSnapshot(
     holdProgress: 0,
     poseEvaluation: null,
     voiceReading: null,
-    voiceAdapterKind,
+    voiceAdapterKind: voice.kind,
+    voiceAvailable: voice.available,
+    voiceSpeechLang: voice.getSpeechLang(),
+    voiceStatus: voice.getStatus(),
+    voiceErrorCode: voice.getErrorCode(),
+    voiceUnavailableCode: voice.unavailableReasonCode,
     decision: validateCommand({ gesture: null, voice: null }, validationMode),
     dispatchedAction: null,
     inferenceTimeMs: 0,
@@ -47,8 +75,8 @@ function createInitialSnapshot(
 }
 
 /**
- * Orchestrates Pose + Voice + Command Validation strictly through injected ports.
- * Contains zero knowledge of MediaPipe, DOM, React, or GameEngine2D.
+ * Orchestrates Pose/External Gesture + Voice + Command Validation strictly
+ * through injected ports. Uses typed error codes (zero hardcoded UI copy).
  */
 export function createTrainControlSession<TFrame>(
   deps: TrainControlSessionDependencies<TFrame>,
@@ -56,36 +84,151 @@ export function createTrainControlSession<TFrame>(
   const stabilizer = deps.stabilizer ?? createGestureStabilizer()
   let validationMode: ValidationMode = deps.initialValidationMode ?? 'strict'
   let lastDispatchedAction: ExecutableTrainAction | null = null
-  let snapshot = createInitialSnapshot(
-    deps.voiceRecognizer.kind,
-    validationMode,
-  )
+  let snapshot = createInitialSnapshot(deps.voiceRecognizer, validationMode)
+
+  const syncVoiceMeta = (): Pick<
+    SessionSnapshot,
+    | 'voiceAdapterKind'
+    | 'voiceAvailable'
+    | 'voiceSpeechLang'
+    | 'voiceStatus'
+    | 'voiceErrorCode'
+    | 'voiceUnavailableCode'
+  > => ({
+    voiceAdapterKind: deps.voiceRecognizer.kind,
+    voiceAvailable: deps.voiceRecognizer.available,
+    voiceSpeechLang: deps.voiceRecognizer.getSpeechLang(),
+    voiceStatus: deps.voiceRecognizer.getStatus(),
+    voiceErrorCode: deps.voiceRecognizer.getErrorCode(),
+    voiceUnavailableCode: deps.voiceRecognizer.unavailableReasonCode,
+  })
+
+  const evaluateAndDispatch = (
+    stableGesture: GestureIntent | null,
+    timestampMs: number,
+  ) => {
+    const voiceReading = deps.voiceRecognizer.getLatestReading(timestampMs)
+    const decision = validateCommand(
+      {
+        gesture: stableGesture,
+        voice: voiceReading?.keyword ?? null,
+      },
+      validationMode,
+    )
+
+    let dispatchedAction: ExecutableTrainAction | null = null
+    if (decision.status === 'accepted') {
+      if (decision.action !== lastDispatchedAction) {
+        dispatchedAction = decision.action
+        lastDispatchedAction = decision.action
+      }
+    } else {
+      lastDispatchedAction = null
+    }
+
+    return { voiceReading, decision, dispatchedAction }
+  }
 
   return {
     async init() {
-      snapshot = { ...snapshot, status: 'loading', errorMessage: null }
+      snapshot = {
+        ...snapshot,
+        ...syncVoiceMeta(),
+        status: 'loading',
+        errorCode: null,
+        errorDetail: null,
+      }
       try {
         await Promise.all([
           deps.poseDetector.init(),
           deps.voiceRecognizer.init(),
         ])
-        snapshot = { ...snapshot, status: 'running', errorMessage: null }
+        snapshot = {
+          ...snapshot,
+          ...syncVoiceMeta(),
+          status: 'running',
+          errorCode: null,
+          errorDetail: null,
+        }
       } catch (error: unknown) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : 'Gagal menginisialisasi modul pose atau suara.'
-        snapshot = { ...snapshot, status: 'error', errorMessage: message }
+        snapshot = {
+          ...snapshot,
+          ...syncVoiceMeta(),
+          status: 'error',
+          errorCode: 'session_init_failed',
+          errorDetail: error instanceof Error ? error.message : null,
+        }
         throw error
       }
     },
 
+    async initPose() {
+      snapshot = {
+        ...snapshot,
+        ...syncVoiceMeta(),
+        status: 'loading',
+        errorCode: null,
+        errorDetail: null,
+      }
+      try {
+        await deps.poseDetector.init()
+        snapshot = {
+          ...snapshot,
+          ...syncVoiceMeta(),
+          status: 'running',
+          errorCode: null,
+          errorDetail: null,
+        }
+      } catch (error: unknown) {
+        snapshot = {
+          ...snapshot,
+          ...syncVoiceMeta(),
+          status: 'error',
+          errorCode: 'pose_init_failed',
+          errorDetail: error instanceof Error ? error.message : null,
+        }
+        throw error
+      }
+    },
+
+    async initVoice() {
+      await deps.voiceRecognizer.init()
+      snapshot = { ...snapshot, ...syncVoiceMeta() }
+    },
+
     async startVoice() {
       await deps.voiceRecognizer.start()
+      snapshot = { ...snapshot, ...syncVoiceMeta() }
     },
 
     stopVoice() {
       deps.voiceRecognizer.stop()
+      snapshot = { ...snapshot, ...syncVoiceMeta(), voiceReading: null }
+    },
+
+    setVoiceLexicon(lexicon) {
+      deps.voiceRecognizer.setLexicon(lexicon)
+      snapshot = { ...snapshot, ...syncVoiceMeta(), voiceReading: null }
+      return snapshot
+    },
+
+    setVoiceCustomAliases(aliases) {
+      deps.voiceRecognizer.setCustomAliases(aliases)
+    },
+
+    subscribeVoice(listener) {
+      return deps.voiceRecognizer.subscribe(listener)
+    },
+
+    subscribeVoiceStatus(listener) {
+      return deps.voiceRecognizer.subscribeStatus((voiceStatus, voiceError) => {
+        snapshot = {
+          ...snapshot,
+          voiceStatus,
+          voiceErrorCode: voiceError,
+        }
+        listener(voiceStatus, voiceError)
+      })
     },
 
     setValidationMode(mode) {
@@ -100,6 +243,7 @@ export function createTrainControlSession<TFrame>(
       )
       snapshot = {
         ...snapshot,
+        ...syncVoiceMeta(),
         validationMode,
         decision,
         dispatchedAction: null,
@@ -111,28 +255,15 @@ export function createTrainControlSession<TFrame>(
       const detection = deps.poseDetector.detect(frame, timestampMs)
       const rawGesture = detection.evaluation.gesture
       const stabilized = stabilizer.update(rawGesture)
-      const voiceReading = deps.voiceRecognizer.getLatestReading()
-      const decision = validateCommand(
-        {
-          gesture: stabilized.stableGesture,
-          voice: voiceReading?.keyword ?? null,
-        },
-        validationMode,
+      const { voiceReading, decision, dispatchedAction } = evaluateAndDispatch(
+        stabilized.stableGesture,
+        timestampMs,
       )
-
-      let dispatchedAction: ExecutableTrainAction | null = null
-      if (decision.status === 'accepted') {
-        if (decision.action !== lastDispatchedAction) {
-          dispatchedAction = decision.action
-          lastDispatchedAction = decision.action
-        }
-      } else {
-        lastDispatchedAction = null
-      }
 
       snapshot = {
         status: 'running',
-        errorMessage: null,
+        errorCode: null,
+        errorDetail: null,
         validationMode,
         rawGesture,
         candidateGesture: stabilized.candidateGesture,
@@ -140,7 +271,7 @@ export function createTrainControlSession<TFrame>(
         holdProgress: stabilized.holdProgress,
         poseEvaluation: detection.evaluation,
         voiceReading,
-        voiceAdapterKind: deps.voiceRecognizer.kind,
+        ...syncVoiceMeta(),
         decision,
         dispatchedAction,
         inferenceTimeMs: detection.inferenceTimeMs,
@@ -150,6 +281,33 @@ export function createTrainControlSession<TFrame>(
       return { detection, snapshot }
     },
 
+    processExternalGesture(gesture, timestampMs) {
+      const { voiceReading, decision, dispatchedAction } = evaluateAndDispatch(
+        gesture,
+        timestampMs,
+      )
+
+      snapshot = {
+        ...snapshot,
+        ...syncVoiceMeta(),
+        errorCode: null,
+        errorDetail: null,
+        validationMode,
+        rawGesture: gesture,
+        candidateGesture: gesture,
+        stableGesture: gesture,
+        holdProgress: gesture !== null ? 1 : 0,
+        poseEvaluation: null,
+        voiceReading,
+        decision,
+        dispatchedAction,
+        inferenceTimeMs: 0,
+        timestampMs,
+      }
+
+      return snapshot
+    },
+
     getSnapshot() {
       return snapshot
     },
@@ -157,10 +315,7 @@ export function createTrainControlSession<TFrame>(
     reset() {
       stabilizer.reset()
       lastDispatchedAction = null
-      snapshot = createInitialSnapshot(
-        deps.voiceRecognizer.kind,
-        validationMode,
-      )
+      snapshot = createInitialSnapshot(deps.voiceRecognizer, validationMode)
     },
 
     dispose() {
@@ -169,10 +324,7 @@ export function createTrainControlSession<TFrame>(
       deps.poseDetector.dispose()
       stabilizer.reset()
       lastDispatchedAction = null
-      snapshot = createInitialSnapshot(
-        deps.voiceRecognizer.kind,
-        validationMode,
-      )
+      snapshot = createInitialSnapshot(deps.voiceRecognizer, validationMode)
     },
   }
 }

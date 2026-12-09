@@ -1,14 +1,37 @@
+import type { VoiceUnavailableReasonCode } from '../i18n'
 import type { VoiceRecognizerPort } from './port'
 
 /**
- * No-op voice adapter used while speech recognition is deferred.
- * Performs no microphone capture and always reports `null`.
+ * No-op voice adapter used as a safe fallback when Web Speech API is
+ * unavailable (e.g., Firefox or unsupported environments). Performs zero
+ * microphone capture and always reports `null`.
  */
-export function createNoopVoiceRecognizer(): VoiceRecognizerPort {
+export function createNoopVoiceRecognizer(
+  unavailableReasonCode: VoiceUnavailableReasonCode = 'fallback_noop',
+): VoiceRecognizerPort {
+  let speechLang = ''
+
   return {
     kind: 'noop',
+    available: false,
+    unavailableReasonCode,
+    getSpeechLang() {
+      return speechLang
+    },
+    setLexicon(lexicon) {
+      speechLang = lexicon.speechLang
+    },
+    setCustomAliases() {
+      // Intentionally no-op.
+    },
+    getStatus() {
+      return 'unavailable'
+    },
+    getErrorCode() {
+      return null
+    },
     async init() {
-      // Intentionally no-op until a speech backend is selected.
+      // Intentionally no-op.
     },
     async start() {
       // Intentionally no-op.
@@ -20,6 +43,11 @@ export function createNoopVoiceRecognizer(): VoiceRecognizerPort {
       return null
     },
     subscribe() {
+      return () => {
+        // Nothing subscribed.
+      }
+    },
+    subscribeStatus() {
       return () => {
         // Nothing subscribed.
       }

@@ -11,6 +11,7 @@ export type {
   CommandValidationInput,
   ExecutableTrainAction,
   GestureIntent,
+  GestureSource,
   IgnoredValidationReason,
   TrainAction,
   ValidationMode,

@@ -45,6 +45,13 @@ function createStubVoiceRecognizer(
 ): VoiceRecognizerPort {
   return {
     kind: 'stub',
+    available: true,
+    unavailableReasonCode: null,
+    getSpeechLang: () => 'id-ID',
+    setLexicon: vi.fn(),
+    setCustomAliases: vi.fn(),
+    getStatus: () => 'listening',
+    getErrorCode: () => null,
     init: vi.fn(async () => {}),
     start: vi.fn(async () => {}),
     stop: vi.fn(),
@@ -57,10 +64,13 @@ function createStubVoiceRecognizer(
         keyword,
         rawTranscript: keyword,
         confidence: 0.99,
+        isFinal: true,
+        latencyMs: 120,
         timestampMs: 100,
       }
     },
     subscribe: () => () => {},
+    subscribeStatus: () => () => {},
     dispose: vi.fn(),
   }
 }
@@ -145,5 +155,61 @@ describe('createTrainControlSession', () => {
 
     session.dispose()
     expect(voice.dispose).toHaveBeenCalledTimes(1)
+  })
+
+  it('validates keyboard-hold external gesture with voice without running poseDetector', async () => {
+    let voiceKeyword: VoiceKeyword | null = null
+    const detectSpy = vi.fn(() => {
+      throw new Error(
+        'poseDetector.detect should not be called in keyboard mode',
+      )
+    })
+    const voice = createStubVoiceRecognizer(() => voiceKeyword)
+    const session = createTrainControlSession({
+      poseDetector: {
+        init: vi.fn(async () => {}),
+        detect: detectSpy,
+        dispose: vi.fn(),
+      },
+      voiceRecognizer: voice,
+      initialValidationMode: 'strict',
+    })
+
+    await session.initVoice()
+    await session.startVoice()
+
+    // Hold A without voice -> ignored (missing_voice)
+    const waiting = session.processExternalGesture('turn_left', 100)
+    expect(waiting.decision).toMatchObject({
+      status: 'ignored',
+      reason: 'missing_voice',
+    })
+    expect(waiting.dispatchedAction).toBeNull()
+
+    // Speak wrong word while holding A -> ignored (mismatch)
+    voiceKeyword = 'kanan'
+    const mismatch = session.processExternalGesture('turn_left', 150)
+    expect(mismatch.decision).toMatchObject({
+      status: 'ignored',
+      reason: 'mismatch',
+    })
+    expect(mismatch.dispatchedAction).toBeNull()
+
+    // Speak matching word while holding A -> accepted + dispatched once
+    voiceKeyword = 'kiri'
+    const matched = session.processExternalGesture('turn_left', 200)
+    expect(matched.decision).toMatchObject({
+      status: 'accepted',
+      reason: 'matched',
+      action: 'move_left',
+    })
+    expect(matched.dispatchedAction).toBe('move_left')
+
+    // Continuing to hold does not re-dispatch
+    const stillHeld = session.processExternalGesture('turn_left', 250)
+    expect(stillHeld.dispatchedAction).toBeNull()
+
+    expect(detectSpy).not.toHaveBeenCalled()
+    session.dispose()
   })
 })
