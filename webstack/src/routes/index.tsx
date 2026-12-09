@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { PoseCameraDock } from '#/components/pose-dock'
 import { GameEngine2D } from '#/game'
-import type { GameSnapshot, SemaphoreCommand } from '#/game'
+import type { GameSnapshot, LivePoseInput, SemaphoreCommand } from '#/game'
+import { useTrainControl } from '#/hooks/use-train-control'
 
 export const Route = createFileRoute('/')({ component: Home })
 
@@ -30,27 +32,27 @@ const COMMAND_ITEMS: ReadonlyArray<{
     icon: '↖',
     iconClass: 'bg-sky-200 text-sky-700',
     title: 'KIRI -> Stasiun Biru',
-    hint: 'Tangan kiri · [A]',
+    hint: 'Angkat tangan kiri · [A]',
   },
   {
     cmd: 'RIGHT',
     icon: '↗',
     iconClass: 'bg-amber-200 text-amber-700',
     title: 'KANAN -> Stasiun Kuning',
-    hint: 'Tangan kanan · [D]',
+    hint: 'Angkat tangan kanan · [D]',
   },
   {
     cmd: 'STOP',
-    icon: '↔',
+    icon: '▼',
     iconClass: 'bg-red-200 text-red-700',
-    title: 'STOP (T-Pose)',
-    hint: 'Lurus samping · [S]',
+    title: 'STOP',
+    hint: 'Turunkan kedua tangan · [S]',
   },
   {
     cmd: 'GO',
     icon: '▲',
     iconClass: 'bg-emerald-200 text-emerald-700',
-    title: 'JALAN (V-Up)',
+    title: 'JALAN',
     hint: 'Angkat kedua tangan · [W]',
   },
 ]
@@ -104,6 +106,20 @@ function Home() {
   const handleCommand = useCallback((cmd: SemaphoreCommand) => {
     engineRef.current?.applyCommand(cmd)
   }, [])
+
+  const handleLivePose = useCallback((input: LivePoseInput) => {
+    engineRef.current?.setLivePose(input)
+  }, [])
+
+  const handleCameraStop = useCallback(() => {
+    engineRef.current?.clearLivePose()
+  }, [])
+
+  const poseControl = useTrainControl({
+    onLivePose: handleLivePose,
+    onCommand: handleCommand,
+    onCameraStop: handleCameraStop,
+  })
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -219,6 +235,18 @@ function Home() {
         </div>
       </aside>
 
+      {/* Bottom-Right Pixel Pose Camera Dock */}
+      <PoseCameraDock
+        videoRef={poseControl.videoRef}
+        canvasRef={poseControl.canvasRef}
+        snapshot={poseControl.snapshot}
+        onStart={() => {
+          void poseControl.start()
+        }}
+        onStop={poseControl.stop}
+        onValidationModeChange={poseControl.setValidationMode}
+      />
+
       {/* Start / Game Over Pixel White Modal */}
       {snapshot.state !== 'PLAYING' ? (
         <section className="fixed inset-0 z-20 grid place-items-center bg-slate-950/50 p-4">
@@ -231,7 +259,7 @@ function Home() {
             <p className="mb-5 text-xs leading-relaxed text-slate-500">
               {snapshot.state === 'GAME_OVER'
                 ? `Skor: ${snapshot.score} · Wave ${snapshot.wave} · ${snapshot.clearedCount} kereta selamat · Max Combo x${snapshot.maxCombo}.`
-                : 'Arahkan Kereta Biru ke Kiri [A] dan Kereta Kuning ke Kanan [D]. Tahan dengan STOP [S] saat kereta merah melintas, lalu JALAN [W].'}
+                : 'Arahkan Kereta Biru ke Kiri [A] dan Kereta Kuning ke Kanan [D]. Tahan dengan STOP [S] saat kereta merah melintas, lalu JALAN [W]. Anda juga bisa mengaktifkan Kamera Pose di pojok kanan bawah.'}
             </p>
             <button
               type="button"

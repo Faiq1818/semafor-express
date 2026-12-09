@@ -67,6 +67,12 @@ export class SignalmanAvatar {
     }
   }
 
+  clearCameraPose(): void {
+    this.hasLiveCamera = false
+    this.activePose = 'NEUTRAL'
+    this.holdProgress = 0
+  }
+
   triggerCommandPose(cmd: SemaphoreCommand): void {
     this.commandFlash = cmd
     this.commandFlashTimer = 0.85
