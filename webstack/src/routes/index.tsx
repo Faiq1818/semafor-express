@@ -259,6 +259,7 @@ function Home() {
         snapshot={trainControl.snapshot}
         gestureSource={trainControl.gestureSource}
         voiceEnabled={trainControl.voiceEnabled}
+        micLevel={trainControl.micLevel}
         onGestureSourceChange={(source) => {
           void trainControl.setGestureSource(source)
         }}

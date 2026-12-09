@@ -38,6 +38,11 @@ export function createNoopVoiceRecognizer(
         // Nothing subscribed.
       }
     },
+    subscribeStatus() {
+      return () => {
+        // Nothing subscribed.
+      }
+    },
     dispose() {
       // Nothing to release.
     },

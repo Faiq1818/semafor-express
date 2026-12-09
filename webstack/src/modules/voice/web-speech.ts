@@ -1,8 +1,10 @@
+import type { VoiceKeyword } from '../control'
 import type {
   VoiceAdapterStatus,
   VoiceListener,
   VoiceReading,
   VoiceRecognizerPort,
+  VoiceStatusListener,
 } from './port'
 import type {
   SpeechRecognitionConstructor,
@@ -14,6 +16,11 @@ import { extractMatchFromSpeechResult } from './transcript'
 
 export interface WebSpeechVoiceConfig {
   readonly lang: string
+  /**
+   * Default `false` (short-utterance mode with fast auto-restart): Chrome
+   * flushes isolated 1-word commands ("kiri", "kanan", "stop", "jalan")
+   * noticeably faster than in `continuous: true` sentence mode.
+   */
   readonly continuous: boolean
   readonly interimResults: boolean
   readonly maxAlternatives: number
@@ -22,18 +29,19 @@ export interface WebSpeechVoiceConfig {
   readonly restartBaseDelayMs: number
   readonly restartMaxDelayMs: number
   readonly maxConsecutiveErrors: number
+  readonly customAliases?: Readonly<Record<string, VoiceKeyword>>
   /** Injectable monotonic clock (defaults to `performance.now`). */
   readonly now: () => number
 }
 
 export const DEFAULT_WEB_SPEECH_CONFIG: WebSpeechVoiceConfig = {
   lang: 'id-ID',
-  continuous: true,
+  continuous: false,
   interimResults: true,
-  maxAlternatives: 3,
-  readingTtlMs: 2000,
-  restartBaseDelayMs: 250,
-  restartMaxDelayMs: 1500,
+  maxAlternatives: 5,
+  readingTtlMs: 2500,
+  restartBaseDelayMs: 60,
+  restartMaxDelayMs: 1200,
   maxConsecutiveErrors: 5,
   now: () => performance.now(),
 }
@@ -63,10 +71,11 @@ function formatSpeechError(code: string): string {
 
 /**
  * Optimized browser Web Speech API adapter:
- * - Continuous + interim recognition in `id-ID` with `maxAlternatives: 3`.
+ * - Short-utterance (`continuous: false`) + `interimResults: true` +
+ *   `maxAlternatives: 5` with fast 60ms restart for snappy 1-word commands.
  * - Sliding TTL window (`readingTtlMs`) so stale voice commands expire cleanly.
  * - Built-in onset-to-result latency measurement (`latencyMs`).
- * - Backoff auto-restart on Chrome silent timeouts while stopping immediately
+ * - Backoff auto-restart on timeouts/network blips while stopping immediately
  *   on fatal permission/hardware errors.
  */
 export function createWebSpeechVoiceRecognizer(
@@ -88,6 +97,21 @@ export function createWebSpeechVoiceRecognizer(
   let speechStartedAtMs: number | null = null
   let latestReading: VoiceReading | null = null
   const listeners = new Set<VoiceListener>()
+  const statusListeners = new Set<VoiceStatusListener>()
+
+  const setStatus = (
+    nextStatus: VoiceAdapterStatus,
+    nextError: string | null = errorMessage,
+  ) => {
+    const changed = status !== nextStatus || errorMessage !== nextError
+    status = nextStatus
+    errorMessage = nextError
+    if (changed) {
+      for (const listener of statusListeners) {
+        listener(status, errorMessage)
+      }
+    }
+  }
 
   const clearRestartTimer = () => {
     if (restartTimerId !== null) {
@@ -148,7 +172,7 @@ export function createWebSpeechVoiceRecognizer(
         continue
       }
 
-      const match = extractMatchFromSpeechResult(result)
+      const match = extractMatchFromSpeechResult(result, config.customAliases)
       if (!match) {
         continue
       }
@@ -192,20 +216,22 @@ export function createWebSpeechVoiceRecognizer(
       return
     }
 
-    errorMessage = formatSpeechError(code)
+    const formatted = formatSpeechError(code)
 
     if (FATAL_ERRORS.has(code)) {
       shouldBeListening = false
-      status = 'error'
       clearRestartTimer()
+      setStatus('error', formatted)
       return
     }
 
     consecutiveErrors += 1
     if (consecutiveErrors >= config.maxConsecutiveErrors) {
       shouldBeListening = false
-      status = 'error'
       clearRestartTimer()
+      setStatus('error', formatted)
+    } else {
+      setStatus(status, formatted)
     }
   }
 
@@ -222,9 +248,8 @@ export function createWebSpeechVoiceRecognizer(
 
     instance.onstart = () => {
       isRunning = true
-      status = 'listening'
-      errorMessage = null
       consecutiveErrors = 0
+      setStatus('listening', null)
     }
 
     instance.onspeechstart = () => {
@@ -248,7 +273,7 @@ export function createWebSpeechVoiceRecognizer(
       }
 
       if (status !== 'error') {
-        status = 'idle'
+        setStatus('idle', errorMessage)
       }
     }
 
@@ -277,8 +302,8 @@ export function createWebSpeechVoiceRecognizer(
       ensureRecognition()
       clearRestartTimer()
       shouldBeListening = true
-      errorMessage = null
       consecutiveErrors = 0
+      setStatus(status === 'listening' ? 'listening' : 'idle', null)
       safeStartRecognition()
     },
 
@@ -296,7 +321,7 @@ export function createWebSpeechVoiceRecognizer(
       }
       isRunning = false
       if (status !== 'error') {
-        status = 'idle'
+        setStatus('idle', errorMessage)
       }
     },
 
@@ -316,12 +341,20 @@ export function createWebSpeechVoiceRecognizer(
       }
     },
 
+    subscribeStatus(listener) {
+      statusListeners.add(listener)
+      return () => {
+        statusListeners.delete(listener)
+      }
+    },
+
     dispose() {
       shouldBeListening = false
       clearRestartTimer()
       speechStartedAtMs = null
       latestReading = null
       listeners.clear()
+      statusListeners.clear()
 
       if (recognition) {
         recognition.onstart = null

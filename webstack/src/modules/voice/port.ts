@@ -13,6 +13,11 @@ export interface VoiceReading {
 
 export type VoiceListener = (reading: VoiceReading) => void
 
+export type VoiceStatusListener = (
+  status: VoiceAdapterStatus,
+  errorMessage: string | null,
+) => void
+
 /**
  * Port interface for any voice backend (Web Speech API, local browser
  * keyword spotting, or no-op fallback). Keeps audio processing decoupled
@@ -29,5 +34,6 @@ export interface VoiceRecognizerPort {
   stop: () => void
   getLatestReading: (nowMs?: number) => VoiceReading | null
   subscribe: (listener: VoiceListener) => () => void
+  subscribeStatus: (listener: VoiceStatusListener) => () => void
   dispose: () => void
 }

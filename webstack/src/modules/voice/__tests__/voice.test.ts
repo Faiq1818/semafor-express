@@ -5,6 +5,7 @@ import {
   detectWebSpeechSupport,
   extractKeywordFromTranscript,
   extractMatchFromSpeechResult,
+  levenshteinDistance,
 } from '../index'
 import type {
   SpeechRecognitionErrorEventLike,
@@ -112,12 +113,16 @@ describe('detectWebSpeechSupport', () => {
 })
 
 describe('transcript keyword extraction', () => {
-  it('extracts canonical keywords, phonetic aliases, and rightmost spoken word', () => {
+  it('extracts canonical keywords, phonetic aliases, fuzzy slips, and rightmost spoken word', () => {
+    expect(levenshteinDistance('kiri', 'kire')).toBe(1)
     expect(extractKeywordFromTranscript('belok kanan!')).toBe('kanan')
     expect(extractKeywordFromTranscript('kirim')).toBe('kiri')
+    expect(extractKeywordFromTranscript('kire')).toBe('kiri')
+    expect(extractKeywordFromTranscript('stob')).toBe('stop')
     expect(extractKeywordFromTranscript('berhenti sekarang')).toBe('stop')
     expect(extractKeywordFromTranscript('setop')).toBe('stop')
     expect(extractKeywordFromTranscript('jalan terus')).toBe('jalan')
+    expect(extractKeywordFromTranscript('calan')).toBe('jalan')
     expect(extractKeywordFromTranscript('kanan lalu kiri')).toBe('kiri')
     expect(extractKeywordFromTranscript('halo dunia')).toBeNull()
   })
@@ -175,8 +180,9 @@ describe('createWebSpeechVoiceRecognizer', () => {
 
     const fake = FakeSpeechRecognition.latest!
     expect(fake.lang).toBe('id-ID')
-    expect(fake.continuous).toBe(true)
+    expect(fake.continuous).toBe(false)
     expect(fake.interimResults).toBe(true)
+    expect(fake.maxAlternatives).toBe(5)
     expect(recognizer.getStatus()).toBe('listening')
 
     fake.onspeechstart?.()
