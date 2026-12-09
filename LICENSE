@@ -11,23 +11,23 @@ Copyright (c) 2026 FaiqErlang
 
 Unless explicitly stated otherwise, all source code and files in this
 repository — including `webstack/`, `python/`, and all other files outside
-`doc/laporan/LaTeXIFITERA-main/` — are licensed under the MIT License.
+`docs/laporan/LaTeXIFITERA-main/` — are licensed under the MIT License.
 
 See `LICENSE-MIT` for the full license text.
 
 2. LaTeX Report Template & Derivatives (GNU GPL v3.0)
 -----------------------------------------------------
-Files under `doc/laporan/LaTeXIFITERA-main/` (and any derivative report
+Files under `docs/laporan/LaTeXIFITERA-main/` (and any derivative report
 documents based on this template) are based on `LaTeXIFITERA`
 (<https://github.com/informatika-itera/LaTeXIFITERA>), created for
 Program Studi Teknik Informatika ITERA (`martin.manullang@if.itera.ac.id`),
 and are licensed under the GNU General Public License v3.0 (`GPL-3.0-only`).
 
-See `doc/laporan/LaTeXIFITERA-main/LICENSE` for the full license text.
+See `docs/laporan/LaTeXIFITERA-main/LICENSE` for the full license text.
 
 Note on Scope (GPLv3 Section 5 — Aggregate)
 -------------------------------------------
-The LaTeX report template and documents under `doc/laporan/LaTeXIFITERA-main/`
+The LaTeX report template and documents under `docs/laporan/LaTeXIFITERA-main/`
 are independent works stored alongside the application source code in this
 repository. In accordance with Section 5 of the GNU General Public License
 v3.0, their inclusion in this repository constitutes a mere aggregate and
