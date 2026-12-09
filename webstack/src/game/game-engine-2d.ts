@@ -86,6 +86,11 @@ export class GameEngine2D {
     this.signalman.setCameraPose(input)
   }
 
+  clearLivePose(): void {
+    this.hasLiveCamera = false
+    this.signalman.clearCameraPose()
+  }
+
   startNewGame(): void {
     this.trains = []
     this.telegraphs = []
