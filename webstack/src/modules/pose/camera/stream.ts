@@ -10,14 +10,22 @@ export const DEFAULT_WEBCAM_CONFIG: WebcamConfig = {
   facingMode: 'user',
 }
 
+export class CameraStreamError extends Error {
+  readonly code: 'camera_unsupported'
+
+  constructor(code: 'camera_unsupported') {
+    super(code)
+    this.name = 'CameraStreamError'
+    this.code = code
+  }
+}
+
 export async function startWebcamStream(
   video: HTMLVideoElement,
   overrides?: Partial<WebcamConfig>,
 ): Promise<MediaStream> {
   if (typeof navigator.mediaDevices === 'undefined') {
-    throw new Error(
-      'Kamera tidak tersedia pada browser ini (navigator.mediaDevices tidak didukung).',
-    )
+    throw new CameraStreamError('camera_unsupported')
   }
 
   const config: WebcamConfig = {

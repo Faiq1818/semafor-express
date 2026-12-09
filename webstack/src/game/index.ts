@@ -19,6 +19,7 @@ export type {
   ActivePose,
   BranchName,
   GameEngineOptions,
+  GameLabels,
   GameSnapshot,
   GameStatus,
   LivePoseInput,

@@ -4,6 +4,8 @@ import { PoseCameraDock } from '#/components/pose-dock'
 import { GameEngine2D } from '#/game'
 import type { GameSnapshot, LivePoseInput, SemaphoreCommand } from '#/game'
 import { useTrainControl } from '#/hooks/use-train-control'
+import type { GestureIntent } from '#/modules/control'
+import { useI18n } from '#/modules/i18n'
 
 export const Route = createFileRoute('/')({ component: Home })
 
@@ -22,38 +24,33 @@ const INITIAL_SNAPSHOT: GameSnapshot = {
 
 const COMMAND_ITEMS: ReadonlyArray<{
   cmd: SemaphoreCommand
+  gesture: GestureIntent
   icon: string
   iconClass: string
-  title: string
-  hint: string
 }> = [
   {
     cmd: 'LEFT',
+    gesture: 'turn_left',
     icon: '↖',
     iconClass: 'bg-sky-200 text-sky-700',
-    title: 'KIRI -> Stasiun Biru',
-    hint: 'Angkat tangan kiri · [A]',
   },
   {
     cmd: 'RIGHT',
+    gesture: 'turn_right',
     icon: '↗',
     iconClass: 'bg-amber-200 text-amber-700',
-    title: 'KANAN -> Stasiun Kuning',
-    hint: 'Angkat tangan kanan · [D]',
   },
   {
     cmd: 'STOP',
+    gesture: 'stop',
     icon: '▼',
     iconClass: 'bg-red-200 text-red-700',
-    title: 'STOP',
-    hint: 'Turunkan kedua tangan · [S]',
   },
   {
     cmd: 'GO',
+    gesture: 'start',
     icon: '▲',
     iconClass: 'bg-emerald-200 text-emerald-700',
-    title: 'JALAN',
-    hint: 'Angkat kedua tangan · [W]',
   },
 ]
 
@@ -77,6 +74,7 @@ function PixelHeart({ filled }: { filled: boolean }) {
 }
 
 function Home() {
+  const { messages, voiceLexicon } = useI18n()
   const containerRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<GameEngine2D | null>(null)
   const [snapshot, setSnapshot] = useState<GameSnapshot>(INITIAL_SNAPSHOT)
@@ -89,6 +87,7 @@ function Home() {
       onStateChange: (next) => {
         setSnapshot(next)
       },
+      labels: messages.game,
     })
     engineRef.current = engine
     engine.startRenderLoop()
@@ -98,6 +97,10 @@ function Home() {
       engineRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    engineRef.current?.setLabels(messages.game)
+  }, [messages.game])
 
   const handleStart = useCallback(() => {
     engineRef.current?.startNewGame()
@@ -119,11 +122,9 @@ function Home() {
     onLivePose: handleLivePose,
     onCommand: handleCommand,
     onCameraStop: handleCameraStop,
+    voiceLexicon,
   })
 
-  // Restart shortcut remains available across all control modes.
-  // Direction keys (A/D/S/W) are managed exclusively by useTrainControl when
-  // gestureSource === 'keyboard'.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === 'r') {
@@ -144,12 +145,15 @@ function Home() {
       <div
         ref={containerRef}
         className="fixed inset-0 z-1"
-        aria-label="Arena Rel Kereta 2D"
+        aria-label={messages.aria.railwayArena}
       />
 
       {/* Top HUD: Boxless Pixel Hearts (left) & Boxless Stats (right) */}
       <header className="pointer-events-none fixed top-4 right-5 left-5 z-10 flex items-start justify-between gap-4 select-none">
-        <div className="flex items-center gap-2" aria-label="Nyawa">
+        <div
+          className="flex items-center gap-2"
+          aria-label={messages.aria.lives}
+        >
           {[0, 1, 2].map((i) => (
             <PixelHeart key={i} filled={i < snapshot.lives} />
           ))}
@@ -158,7 +162,7 @@ function Home() {
         <div className="flex items-start gap-7">
           <div className="flex flex-col items-end gap-1">
             <span className="pixel-text-shadow-sm text-[11px] font-bold tracking-wider text-white/80">
-              SKOR
+              {messages.hud.score}
             </span>
             <strong className="font-pixel-head pixel-text-shadow text-lg leading-none text-white">
               {snapshot.score}
@@ -166,7 +170,7 @@ function Home() {
           </div>
           <div className="flex flex-col items-end gap-1">
             <span className="pixel-text-shadow-sm text-[11px] font-bold tracking-wider text-white/80">
-              COMBO
+              {messages.hud.combo}
             </span>
             <strong className="font-pixel-head pixel-text-shadow text-lg leading-none text-yellow-300">
               x{snapshot.combo}
@@ -174,7 +178,7 @@ function Home() {
           </div>
           <div className="flex flex-col items-end gap-1">
             <span className="pixel-text-shadow-sm text-[11px] font-bold tracking-wider text-white/80">
-              WAVE
+              {messages.hud.wave}
             </span>
             <strong className="font-pixel-head pixel-text-shadow text-lg leading-none text-white">
               {snapshot.wave}
@@ -187,19 +191,20 @@ function Home() {
       <aside className="pixel-card fixed bottom-4 left-4 z-10 hidden w-64 p-3.5 md:block">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <h2 className="font-pixel-head text-[9px] tracking-wider text-slate-500 uppercase">
-            Semafor & Tujuan
+            {messages.hud.semaphorePanelTitle}
           </h2>
           {!manualClickAllowed ? (
             <span className="text-[9px] font-bold text-slate-400 uppercase">
               {trainControl.gestureSource === 'pose'
-                ? 'Mode Pose'
-                : 'Hold + Suara'}
+                ? messages.hud.modePoseBadge
+                : messages.hud.modeHoldVoiceBadge}
             </span>
           ) : null}
         </div>
 
         <ul className="flex flex-col gap-1.5">
           {COMMAND_ITEMS.map((item) => {
+            const copy = messages.commands[item.gesture]
             const active =
               (item.cmd === 'LEFT' && snapshot.switchDirection === 'LEFT') ||
               (item.cmd === 'RIGHT' && snapshot.switchDirection === 'RIGHT') ||
@@ -229,10 +234,10 @@ function Home() {
                   </span>
                   <span className="min-w-0">
                     <strong className="block text-[11px] leading-tight font-bold">
-                      {item.title}
+                      {copy.shortTitle}
                     </strong>
                     <small className="block text-[10px] text-slate-500">
-                      {item.hint}
+                      {copy.gestureHint}
                     </small>
                   </span>
                 </button>
@@ -247,18 +252,20 @@ function Home() {
             onClick={handleStart}
             className="pixel-chip cursor-pointer bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-900 hover:bg-slate-200 active:translate-x-0.5 active:translate-y-0.5"
           >
-            Ulang [R]
+            {messages.hud.restartButton}
           </button>
         </div>
       </aside>
 
-      {/* Bottom-Right Pixel Control Dock (Keyboard / Pose + Voice toggle) */}
+      {/* Bottom-Right Pixel Control Dock (Keyboard / Pose + Voice toggle + ID/EN) */}
       <PoseCameraDock
         videoRef={trainControl.videoRef}
         canvasRef={trainControl.canvasRef}
         snapshot={trainControl.snapshot}
         gestureSource={trainControl.gestureSource}
         voiceEnabled={trainControl.voiceEnabled}
+        micLevel={trainControl.micLevel}
+        calibration={trainControl.calibration}
         onGestureSourceChange={(source) => {
           void trainControl.setGestureSource(source)
         }}
@@ -269,6 +276,13 @@ function Home() {
           void trainControl.startPose()
         }}
         onStopPose={trainControl.stopPose}
+        onStartCalibration={() => {
+          void trainControl.startCalibration()
+        }}
+        onSkipCalibrationWord={trainControl.skipCalibrationWord}
+        onCancelCalibration={trainControl.cancelCalibration}
+        onDismissCalibrationDone={trainControl.dismissCalibrationDone}
+        onResetCalibration={trainControl.resetCalibration}
       />
 
       {/* Start / Game Over Pixel White Modal */}
@@ -277,20 +291,27 @@ function Home() {
           <div className="pixel-card w-full max-w-md px-6 py-7 text-center">
             <h2 className="font-pixel-head mb-3.5 text-sm leading-relaxed text-slate-900">
               {snapshot.state === 'GAME_OVER'
-                ? 'Shift Selesai!'
-                : 'Semafor Express'}
+                ? messages.modal.gameOverTitle
+                : messages.appTitle}
             </h2>
             <p className="mb-5 text-xs leading-relaxed text-slate-500">
               {snapshot.state === 'GAME_OVER'
-                ? `Skor: ${snapshot.score} · Wave ${snapshot.wave} · ${snapshot.clearedCount} kereta selamat · Max Combo x${snapshot.maxCombo}.`
-                : 'Arahkan Kereta Biru ke Kiri [A] dan Kereta Kuning ke Kanan [D]. Tahan dengan STOP [S] saat kereta merah melintas, lalu JALAN [W]. Pilih kombinasi Keyboard / Pose dan Suara di pojok kanan bawah.'}
+                ? messages.modal.gameOverSummary({
+                    score: snapshot.score,
+                    wave: snapshot.wave,
+                    clearedCount: snapshot.clearedCount,
+                    maxCombo: snapshot.maxCombo,
+                  })
+                : messages.modal.introBody}
             </p>
             <button
               type="button"
               onClick={handleStart}
               className="pixel-chip cursor-pointer bg-slate-900 px-5 py-3 text-xs font-bold text-white hover:bg-slate-800 active:translate-x-0.5 active:translate-y-0.5"
             >
-              {snapshot.state === 'GAME_OVER' ? 'Main Lagi' : 'Mulai Bermain'}
+              {snapshot.state === 'GAME_OVER'
+                ? messages.modal.playAgainButton
+                : messages.modal.startPlayingButton}
             </button>
           </div>
         </section>

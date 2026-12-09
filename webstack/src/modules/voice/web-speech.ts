@@ -1,8 +1,12 @@
+import type { VoiceKeyword } from '../control'
+import { ID_VOICE_LEXICON } from '../i18n'
+import type { VoiceErrorCode, VoiceLexicon } from '../i18n'
 import type {
   VoiceAdapterStatus,
   VoiceListener,
   VoiceReading,
   VoiceRecognizerPort,
+  VoiceStatusListener,
 } from './port'
 import type {
   SpeechRecognitionConstructor,
@@ -13,7 +17,11 @@ import type {
 import { extractMatchFromSpeechResult } from './transcript'
 
 export interface WebSpeechVoiceConfig {
-  readonly lang: string
+  readonly lexicon: VoiceLexicon
+  /**
+   * Default `false` (short-utterance mode with fast auto-restart): Chrome
+   * flushes isolated 1-word commands noticeably faster than in `continuous: true`.
+   */
   readonly continuous: boolean
   readonly interimResults: boolean
   readonly maxAlternatives: number
@@ -22,18 +30,19 @@ export interface WebSpeechVoiceConfig {
   readonly restartBaseDelayMs: number
   readonly restartMaxDelayMs: number
   readonly maxConsecutiveErrors: number
+  readonly customAliases?: Readonly<Record<string, VoiceKeyword>>
   /** Injectable monotonic clock (defaults to `performance.now`). */
   readonly now: () => number
 }
 
 export const DEFAULT_WEB_SPEECH_CONFIG: WebSpeechVoiceConfig = {
-  lang: 'id-ID',
-  continuous: true,
+  lexicon: ID_VOICE_LEXICON,
+  continuous: false,
   interimResults: true,
-  maxAlternatives: 3,
-  readingTtlMs: 2000,
-  restartBaseDelayMs: 250,
-  restartMaxDelayMs: 1500,
+  maxAlternatives: 5,
+  readingTtlMs: 2500,
+  restartBaseDelayMs: 60,
+  restartMaxDelayMs: 1200,
   maxConsecutiveErrors: 5,
   now: () => performance.now(),
 }
@@ -46,28 +55,28 @@ const FATAL_ERRORS: ReadonlySet<string> = new Set([
 
 const IGNORED_ERRORS: ReadonlySet<string> = new Set(['no-speech', 'aborted'])
 
-function formatSpeechError(code: string): string {
+function mapSpeechErrorCode(code: string): VoiceErrorCode {
   switch (code) {
     case 'not-allowed':
-      return 'Izin mikrofon ditolak oleh browser.'
+      return 'not_allowed'
     case 'service-not-allowed':
-      return 'Layanan Web Speech API diblokir oleh browser.'
+      return 'service_not_allowed'
     case 'audio-capture':
-      return 'Mikrofon tidak ditemukan atau sedang dipakai aplikasi lain.'
+      return 'audio_capture'
     case 'network':
-      return 'Gangguan koneksi ke layanan Web Speech API.'
+      return 'network'
     default:
-      return `Kesalahan Web Speech API (${code}).`
+      return 'unknown'
   }
 }
 
 /**
- * Optimized browser Web Speech API adapter:
- * - Continuous + interim recognition in `id-ID` with `maxAlternatives: 3`.
- * - Sliding TTL window (`readingTtlMs`) so stale voice commands expire cleanly.
- * - Built-in onset-to-result latency measurement (`latencyMs`).
- * - Backoff auto-restart on Chrome silent timeouts while stopping immediately
- *   on fatal permission/hardware errors.
+ * Locale-aware Web Speech API adapter:
+ * - Short-utterance (`continuous: false`) + `interimResults: true` +
+ *   `maxAlternatives: 5` with fast 60ms restart.
+ * - Live locale switching via `setLexicon(lexicon)` (updates `recognition.lang`
+ *   and fuzzy lexicon seamlessly).
+ * - Reports typed `VoiceErrorCode` (zero hardcoded UI strings).
  */
 export function createWebSpeechVoiceRecognizer(
   RecognitionCtor: SpeechRecognitionConstructor,
@@ -78,9 +87,12 @@ export function createWebSpeechVoiceRecognizer(
     ...overrides,
   }
 
+  let activeLexicon: VoiceLexicon = config.lexicon
+  let activeCustomAliases: Readonly<Record<string, VoiceKeyword>> =
+    config.customAliases ?? {}
   let recognition: SpeechRecognitionInstance | null = null
   let status: VoiceAdapterStatus = 'idle'
-  let errorMessage: string | null = null
+  let errorCode: VoiceErrorCode | null = null
   let shouldBeListening = false
   let isRunning = false
   let consecutiveErrors = 0
@@ -88,6 +100,21 @@ export function createWebSpeechVoiceRecognizer(
   let speechStartedAtMs: number | null = null
   let latestReading: VoiceReading | null = null
   const listeners = new Set<VoiceListener>()
+  const statusListeners = new Set<VoiceStatusListener>()
+
+  const setStatus = (
+    nextStatus: VoiceAdapterStatus,
+    nextError: VoiceErrorCode | null = errorCode,
+  ) => {
+    const changed = status !== nextStatus || errorCode !== nextError
+    status = nextStatus
+    errorCode = nextError
+    if (changed) {
+      for (const listener of statusListeners) {
+        listener(status, errorCode)
+      }
+    }
+  }
 
   const clearRestartTimer = () => {
     if (restartTimerId !== null) {
@@ -121,7 +148,6 @@ export function createWebSpeechVoiceRecognizer(
       isRunning = true
       recognition.start()
     } catch {
-      // Browser may throw InvalidStateError if a restart races with onend.
       isRunning = false
     }
   }
@@ -148,7 +174,11 @@ export function createWebSpeechVoiceRecognizer(
         continue
       }
 
-      const match = extractMatchFromSpeechResult(result)
+      const match = extractMatchFromSpeechResult(
+        result,
+        activeLexicon,
+        activeCustomAliases,
+      )
       if (!match) {
         continue
       }
@@ -167,7 +197,6 @@ export function createWebSpeechVoiceRecognizer(
         timestampMs,
       }
 
-      // Preserve a fresh matched keyword if an interim flutter has no keyword.
       const keepPreviousKeyword =
         nextReading.keyword === null &&
         !nextReading.isFinal &&
@@ -192,20 +221,22 @@ export function createWebSpeechVoiceRecognizer(
       return
     }
 
-    errorMessage = formatSpeechError(code)
+    const mapped = mapSpeechErrorCode(code)
 
     if (FATAL_ERRORS.has(code)) {
       shouldBeListening = false
-      status = 'error'
       clearRestartTimer()
+      setStatus('error', mapped)
       return
     }
 
     consecutiveErrors += 1
     if (consecutiveErrors >= config.maxConsecutiveErrors) {
       shouldBeListening = false
-      status = 'error'
       clearRestartTimer()
+      setStatus('error', mapped)
+    } else {
+      setStatus(status, mapped)
     }
   }
 
@@ -215,16 +246,15 @@ export function createWebSpeechVoiceRecognizer(
     }
 
     const instance = new RecognitionCtor()
-    instance.lang = config.lang
+    instance.lang = activeLexicon.speechLang
     instance.continuous = config.continuous
     instance.interimResults = config.interimResults
     instance.maxAlternatives = config.maxAlternatives
 
     instance.onstart = () => {
       isRunning = true
-      status = 'listening'
-      errorMessage = null
       consecutiveErrors = 0
+      setStatus('listening', null)
     }
 
     instance.onspeechstart = () => {
@@ -248,7 +278,7 @@ export function createWebSpeechVoiceRecognizer(
       }
 
       if (status !== 'error') {
-        status = 'idle'
+        setStatus('idle', errorCode)
       }
     }
 
@@ -259,14 +289,41 @@ export function createWebSpeechVoiceRecognizer(
   return {
     kind: 'web-speech',
     available: true,
-    unavailableReason: null,
+    unavailableReasonCode: null,
+
+    getSpeechLang() {
+      return activeLexicon.speechLang
+    },
+
+    setLexicon(nextLexicon) {
+      if (activeLexicon.locale === nextLexicon.locale) {
+        return
+      }
+      activeLexicon = nextLexicon
+      latestReading = null
+      if (recognition) {
+        recognition.lang = nextLexicon.speechLang
+        if (shouldBeListening && isRunning) {
+          // Restart cleanly so the browser applies the new recognition language.
+          try {
+            recognition.stop()
+          } catch {
+            // Ignore stop race.
+          }
+        }
+      }
+    },
+
+    setCustomAliases(aliases) {
+      activeCustomAliases = { ...aliases }
+    },
 
     getStatus() {
       return status
     },
 
-    getErrorMessage() {
-      return errorMessage
+    getErrorCode() {
+      return errorCode
     },
 
     async init() {
@@ -277,8 +334,8 @@ export function createWebSpeechVoiceRecognizer(
       ensureRecognition()
       clearRestartTimer()
       shouldBeListening = true
-      errorMessage = null
       consecutiveErrors = 0
+      setStatus(status === 'listening' ? 'listening' : 'idle', null)
       safeStartRecognition()
     },
 
@@ -296,7 +353,7 @@ export function createWebSpeechVoiceRecognizer(
       }
       isRunning = false
       if (status !== 'error') {
-        status = 'idle'
+        setStatus('idle', errorCode)
       }
     },
 
@@ -316,12 +373,20 @@ export function createWebSpeechVoiceRecognizer(
       }
     },
 
+    subscribeStatus(listener) {
+      statusListeners.add(listener)
+      return () => {
+        statusListeners.delete(listener)
+      }
+    },
+
     dispose() {
       shouldBeListening = false
       clearRestartTimer()
       speechStartedAtMs = null
       latestReading = null
       listeners.clear()
+      statusListeners.clear()
 
       if (recognition) {
         recognition.onstart = null
@@ -340,7 +405,7 @@ export function createWebSpeechVoiceRecognizer(
 
       isRunning = false
       status = 'idle'
-      errorMessage = null
+      errorCode = null
     },
   }
 }
