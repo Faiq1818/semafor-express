@@ -73,7 +73,7 @@ function getGlobalEnvironment(): SpeechSupportEnvironment | null {
 
 /**
  * Pure feature detection for browser Web Speech API support.
- * Returns typed reason codes without throwing in SSR, Firefox, or insecure origins.
+ * Returns typed reason codes without throwing in SSR, unsupported browsers, or insecure origins.
  */
 export function detectWebSpeechSupport(
   env: SpeechSupportEnvironment | null = getGlobalEnvironment(),

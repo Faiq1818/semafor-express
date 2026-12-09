@@ -102,7 +102,7 @@ describe('detectWebSpeechSupport', () => {
     })
   })
 
-  it('reports unsupported for Firefox-like env, insecure context, or SSR', () => {
+  it('reports unsupported for missing API, insecure context, or SSR', () => {
     expect(detectWebSpeechSupport({ isSecureContext: true }).supported).toBe(
       false,
     )

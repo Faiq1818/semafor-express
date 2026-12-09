@@ -3,7 +3,7 @@ import type { VoiceRecognizerPort } from './port'
 
 /**
  * No-op voice adapter used as a safe fallback when Web Speech API is
- * unavailable (e.g., Firefox or unsupported environments). Performs zero
+ * unavailable (e.g., unsupported browsers or non-secure environments). Performs zero
  * microphone capture and always reports `null`.
  */
 export function createNoopVoiceRecognizer(

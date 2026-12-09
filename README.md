@@ -14,9 +14,20 @@ Gim kontrol rel kereta multimodal berbasis gestur pose tubuh (MediaPipe Pose Lan
 ## Prasyarat
 
 - Node.js 22+ dan `npm`
-- Browser Chromium (Chrome / Edge) untuk Web Speech API; browser lain seperti Firefox otomatis fallback ke mode tanpa suara (`no-op`)
+- Browser yang mendukung `SpeechRecognition` / `webkitSpeechRecognition` (Web Speech API) pada konteks aman (`localhost` / HTTPS); browser yang belum mendukungnya otomatis fallback ke mode tanpa suara (`no-op`)
 - Webcam (untuk mode Pose) dan mikrofon (untuk mode Suara)
 - Opsional: `uv` dan Python 3.14 (untuk pengujian modul di `python/`)
+
+### Dukungan Browser (`SpeechRecognition`)
+
+| Browser | Versi Minimum | Catatan |
+| --- | --- | --- |
+| Chrome | 25+ (Desktop & Android) | Prefix `webkitSpeechRecognition` |
+| Edge | 79+ | Prefix `webkitSpeechRecognition` |
+| Safari | 14.1+ (macOS), 14.5+ (iOS) | Prefix `webkitSpeechRecognition` |
+| Firefox | 160+ (Desktop) | On-device; belum didukung di Firefox Android |
+
+Referensi: [MDN Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API) · [MDN `SpeechRecognition` Browser Compatibility](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition#browser_compatibility)
 
 ## Cara Menjalankan
 
