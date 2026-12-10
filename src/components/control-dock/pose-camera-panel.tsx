@@ -59,7 +59,7 @@ export function PoseCameraPanel({
         className={
           !visible || !active
             ? 'pointer-events-none sr-only'
-            : 'relative mt-2 aspect-[4/3] w-full overflow-hidden bg-slate-950'
+            : 'relative mt-2 aspect-4/3 w-full overflow-hidden bg-slate-950'
         }
       >
         <video
@@ -121,7 +121,7 @@ export function PoseCameraPanel({
               type="button"
               disabled={isLoading}
               onClick={onStartPose}
-              className="pixel-chip w-full cursor-pointer bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 active:translate-x-0.5 active:translate-y-0.5"
+              className="pixel-chip w-full cursor-pointer bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800 disabled:opacity-50 active:translate-x-0.5 active:translate-y-0.5"
             >
               {isLoading
                 ? messages.dock.loadingModel

@@ -1,5 +1,7 @@
 # Semafor Express
 
+![Tangkapan layar permainan Semafor Express](./assets/screenshotReadme.png)
+
 Gim kontrol rel kereta multimodal berbasis gestur pose tubuh (MediaPipe Pose Landmarker), perintah suara (Web Speech API), dan keyboard.
 
 ## Struktur Direktori
