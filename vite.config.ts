@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import { devtools } from '@tanstack/devtools-vite'
 
@@ -10,24 +9,6 @@ import tailwindcss from '@tailwindcss/vite'
 const config = defineConfig({
   resolve: {
     tsconfigPaths: true,
-    alias: {
-      '@python': fileURLToPath(new URL('../python', import.meta.url)),
-    },
-  },
-  optimizeDeps: {
-    exclude: ['pyodide'],
-  },
-  worker: {
-    format: 'es',
-  },
-  server: {
-    fs: {
-      allow: ['..'],
-    },
-    headers: {
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'require-corp',
-    },
   },
   plugins: [
     devtools(),

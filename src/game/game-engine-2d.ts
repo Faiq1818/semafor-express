@@ -20,7 +20,7 @@ import type {
 
 /**
  * 2D Tactical Railway Switcher engine (Konsep A).
- * Input-agnostic: accepts commands from Pyodide CV worker, MediaPipe, or keyboard.
+ * Input-agnostic: accepts commands from MediaPipe pose, Web Speech API voice, or keyboard.
  */
 export class GameEngine2D {
   readonly layout: TrackLayout
