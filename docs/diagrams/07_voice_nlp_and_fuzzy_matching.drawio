@@ -22,14 +22,17 @@
         <mxCell id="s2" value="SpeechRecognition ||&lt;br&gt;webkitSpeechRecognition?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=11;strokeWidth=1.2;" vertex="1" parent="1">
           <mxGeometry x="490" y="75" width="180" height="95" as="geometry"/>
         </mxCell>
-        <mxCell id="s_no" value="Fallback:&lt;br&gt;createNoopVoiceRecognizer(&lt;br&gt;reasonCode)&lt;br&gt;available: false" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;dashed=1;dashPattern=6 4;strokeWidth=1.2;" vertex="1" parent="1">
-          <mxGeometry x="480" y="182" width="200" height="50" as="geometry"/>
+        <mxCell id="s_no" value="Fallback:&lt;br&gt;createNoopVoiceRecognizer(&lt;br&gt;reasonCode) + browserVersion&lt;br&gt;available: false" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=11;dashed=1;dashPattern=6 4;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="470" y="180" width="220" height="52" as="geometry"/>
         </mxCell>
         <mxCell id="s_ok" value="createWebSpeechVoiceRecognizer(&lt;br&gt;ctor, { lexicon, customAliases })&lt;br&gt;available: true" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;fontStyle=1;strokeWidth=1.8;" vertex="1" parent="1">
-          <mxGeometry x="745" y="90" width="270" height="65" as="geometry"/>
+          <mxGeometry x="735" y="90" width="265" height="65" as="geometry"/>
         </mxCell>
         <mxCell id="s_lex" value="Active VoiceLexicon (i18n):&lt;br&gt;ID: id-ID (kanan/kiri/stop/jalan)&lt;br&gt;EN: en-US (right/left/stop/go)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;strokeWidth=1.2;" vertex="1" parent="1">
-          <mxGeometry x="1085" y="88" width="285" height="70" as="geometry"/>
+          <mxGeometry x="1055" y="88" width="265" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="s_local" value="On-Device Check (support.ts):&lt;br&gt;available({langs, processLocally})&lt;br&gt;available -&amp;gt; processLocally=true&lt;br&gt;downloadable -&amp;gt; install() on click" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=11;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="1375" y="78" width="255" height="90" as="geometry"/>
         </mxCell>
         <mxCell id="e_1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#000000;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="s0" target="s1">
           <mxGeometry relative="1" as="geometry"/>
@@ -53,7 +56,10 @@
         <mxCell id="e_6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#000000;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="s_ok" target="s_lex">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="w0" value="start():&lt;br&gt;continuous=false, interimResults=true&lt;br&gt;maxAlternatives=5, lang=lexicon.speechLang" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;fontStyle=1;strokeWidth=1.8;" vertex="1" parent="1">
+        <mxCell id="e_6b" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#000000;strokeWidth=1.2;endArrow=classic;endFill=1;fontSize=11;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="s_lex" target="s_local">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="w0" value="start():&lt;br&gt;continuous=false, interimResults=true&lt;br&gt;maxAlternatives=5, processLocally?" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;fontStyle=1;strokeWidth=1.8;" vertex="1" parent="1">
           <mxGeometry x="45" y="345" width="275" height="65" as="geometry"/>
         </mxCell>
         <mxCell id="w1" value="onstart:&lt;br&gt;status='listening'&lt;br&gt;notify subscribeStatus()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;strokeWidth=1.2;" vertex="1" parent="1">
