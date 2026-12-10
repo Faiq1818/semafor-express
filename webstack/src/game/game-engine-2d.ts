@@ -7,6 +7,7 @@ import { Train2D } from './train-2d'
 import type {
   BranchName,
   GameEngineOptions,
+  GameLabels,
   GameSnapshot,
   GameStatus,
   LivePoseInput,
@@ -29,6 +30,7 @@ export class GameEngine2D {
   readonly sound: SoundFX
 
   private readonly onStateChange: (snapshot: GameSnapshot) => void
+  private labels: GameLabels | undefined
 
   state: GameStatus = 'IDLE'
   switchDirection: SwitchDirection = 'LEFT'
@@ -62,6 +64,11 @@ export class GameEngine2D {
     this.fx = new ParticlesFX()
     this.sound = new SoundFX()
     this.onStateChange = options.onStateChange ?? (() => undefined)
+    this.labels = options.labels
+  }
+
+  setLabels(labels: GameLabels): void {
+    this.labels = labels
   }
 
   startRenderLoop(): void {
@@ -84,6 +91,11 @@ export class GameEngine2D {
   setLivePose(input: LivePoseInput): void {
     this.hasLiveCamera = true
     this.signalman.setCameraPose(input)
+  }
+
+  clearLivePose(): void {
+    this.hasLiveCamera = false
+    this.signalman.clearCameraPose()
   }
 
   startNewGame(): void {
@@ -214,7 +226,7 @@ export class GameEngine2D {
           this.fx.spawnPopup(
             train.head.x,
             train.head.y - 26,
-            'CLOSE CALL! +250',
+            this.labels?.popupCloseCall ?? 'CLOSE CALL! +250',
             '#fde047',
             1.25,
           )
@@ -325,11 +337,24 @@ export class GameEngine2D {
     } else {
       this.combo = 1
       this.sound.playDeliver(1, false)
-      this.fx.spawnPopup(st.x, st.y - 40, 'SALAH STASIUN!', '#fb923c', 1.0)
+      this.fx.spawnPopup(
+        st.x,
+        st.y - 40,
+        this.labels?.popupWrongStation ?? 'SALAH STASIUN!',
+        '#fb923c',
+        1.0,
+      )
     }
 
     if (waveUp) {
-      this.fx.spawnPopup(600, 140, `WAVE ${this.wave}!`, '#38bdf8', 1.45)
+      const wavePrefix = this.labels?.popupWavePrefix ?? 'WAVE'
+      this.fx.spawnPopup(
+        600,
+        140,
+        `${wavePrefix} ${this.wave}!`,
+        '#38bdf8',
+        1.45,
+      )
     }
 
     this._emitState('DELIVERED')
@@ -371,7 +396,7 @@ export class GameEngine2D {
           this.fx.spawnPopup(
             hitPoint.x,
             hitPoint.y - 24,
-            'TABRAKAN! -1',
+            this.labels?.popupCrash ?? 'TABRAKAN! -1',
             '#ef4444',
             1.35,
           )
@@ -424,6 +449,7 @@ export class GameEngine2D {
       gateProgress: this.gateProgress,
       stationFlash: this.stationFlash,
       dangerPairs: this._computeDangerPairs(),
+      labels: this.labels,
     })
   }
 

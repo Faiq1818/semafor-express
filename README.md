@@ -1,189 +1,86 @@
-Welcome to your new TanStack Start app!
+# Semafor Express
 
-# Getting Started
+Gim kontrol rel kereta multimodal berbasis gestur pose tubuh (MediaPipe Pose Landmarker), perintah suara (Web Speech API), dan keyboard.
 
-To run this application:
+## Struktur Direktori
+
+| Direktori | Isi |
+| --- | --- |
+| `webstack/` | Aplikasi web utama (Vite, React, TanStack Router, MediaPipe, Web Speech API). Lihat [webstack/README.md](./webstack/README.md). |
+| `python/` | Modul Python (`uv`, Python 3.14) yang dijalankan melalui Pyodide worker. |
+| `docs/diagrams/` | Diagram arsitektur dan alur sistem (`.drawio`). |
+| `docs/laporan/` | Dokumen laporan LaTeX. |
+
+## Prasyarat
+
+- Node.js 22+ dan `npm`
+- Browser yang mendukung `SpeechRecognition` / `webkitSpeechRecognition` (Web Speech API) pada konteks aman (`localhost` / HTTPS); browser yang belum mendukungnya otomatis fallback ke mode tanpa suara (`no-op`)
+- Webcam (untuk mode Pose) dan mikrofon (untuk mode Suara)
+- Opsional: `uv` dan Python 3.14 (untuk pengujian modul di `python/`)
+
+### Dukungan Browser (`SpeechRecognition`)
+
+| Browser | Versi Minimum | Catatan |
+| --- | --- | --- |
+| Chrome | 25+ (Desktop & Android) | Prefix `webkitSpeechRecognition` |
+| Edge | 79+ | Prefix `webkitSpeechRecognition` |
+| Safari | 14.1+ (macOS), 14.5+ (iOS) | Prefix `webkitSpeechRecognition` |
+| Firefox | 160+ (Desktop) | On-device; belum didukung di Firefox Android |
+
+Referensi: [MDN Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API) · [MDN `SpeechRecognition` Browser Compatibility](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition#browser_compatibility)
+
+## Cara Menjalankan
+
+### Aplikasi Web (`webstack/`)
 
 ```bash
+cd webstack
 npm install
 npm run dev
 ```
 
-# Building For Production
+Buka `http://localhost:3000`.
 
-To build this application for production:
-
-```bash
-npm run build
-```
-
-## Styling
-
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
-
-### Removing Tailwind CSS
-
-If you prefer not to use Tailwind CSS:
-
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Remove `@tailwindcss/vite` and `tailwindcss` from `package.json`
-
-## Linting & Formatting
-
-This project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:
+Perintah lain:
 
 ```bash
-npm run lint
-npm run format
-npm run check
+npm test         # jalankan unit test (Vitest)
+npm run build    # build produksi
+npm run preview  # pratinjau hasil build
+npm run lint     # jalankan ESLint
+npm run check    # cek format Prettier
 ```
 
-## Routing
+### Modul Python (`python/`)
 
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from '@tanstack/react-router'
+```bash
+cd python
+uv sync
+uv run pytest
 ```
 
-Then anywhere in your JSX you can use it like so:
+## Kontrol
 
-```tsx
-<Link to="/about">About</Link>
-```
+Mode input dapat dipilih sebagai kombinasi: `Keyboard` atau `Pose` (saling eksklusif), ditambah toggle `Suara` secara independen. Bahasa antarmuka dan pengenalan suara mendukung `ID` dan `EN`.
 
-This will create a link that will navigate to the `/about` route.
+| Perintah | Gestur Pose | Keyboard | Suara (ID / EN) |
+| --- | --- | --- | --- |
+| Belok Kiri (`LEFT`) | Angkat tangan kiri | `A` / `ArrowLeft` | `kiri` / `left` |
+| Belok Kanan (`RIGHT`) | Angkat tangan kanan | `D` / `ArrowRight` | `kanan` / `right` |
+| Berhenti (`STOP`) | Turunkan kedua tangan | `S` / `ArrowDown` | `stop` / `stop` |
+| Jalan (`GO`) | Angkat kedua tangan | `W` / `ArrowUp` | `jalan` / `go` |
 
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
+Saat mode `Suara` aktif, perintah hanya dieksekusi jika gestur/keyboard dan perintah suara cocok dalam jendela sinkronisasi.
 
-### Using A Layout
+## License
 
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
+This repository uses multiple licenses per component (`MIT AND GPL-3.0-only`). See [LICENSE](./LICENSE) for an overview.
 
-Here is an example layout that includes a header:
+| Scope | License | Full Text |
+| --- | --- | --- |
+| Main project (`webstack/`, `python/`, and all other files outside the LaTeX template directory) | MIT License | [LICENSE-MIT](./LICENSE-MIT) |
+| Report template & derivatives (`docs/laporan/LaTeXIFITERA-main/`) | GNU GPL v3.0 (`GPL-3.0-only`) | [docs/laporan/LaTeXIFITERA-main/LICENSE](./docs/laporan/LaTeXIFITERA-main/LICENSE) |
 
-```tsx
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+### Third-Party Attribution
 
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'My App' },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-})
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from '@tanstack/react-start'
-
-const getServerTime = createServerFn({
-  method: 'GET',
-}).handler(async () => {
-  return new Date().toISOString()
-})
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState('')
-
-  useEffect(() => {
-    getServerTime().then(setTime)
-  }, [])
-
-  return <div>Server time: {time}</div>
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { json } from '@tanstack/react-start'
-
-export const Route = createFileRoute('/api/hello')({
-  server: {
-    handlers: {
-      GET: () => json({ message: 'Hello, World!' }),
-    },
-  },
-})
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/people')({
-  loader: async () => {
-    const response = await fetch('https://swapi.dev/api/people')
-    return response.json()
-  },
-  component: PeopleComponent,
-})
-
-function PeopleComponent() {
-  const data = Route.useLoaderData()
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+- `docs/laporan/LaTeXIFITERA-main/` is derived from [informatika-itera/LaTeXIFITERA](https://github.com/informatika-itera/LaTeXIFITERA) (Template LaTeX Program Studi Teknik Informatika ITERA, by `martin.manullang@if.itera.ac.id`), licensed under **GNU GPL v3.0**.

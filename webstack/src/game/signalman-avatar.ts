@@ -67,6 +67,12 @@ export class SignalmanAvatar {
     }
   }
 
+  clearCameraPose(): void {
+    this.hasLiveCamera = false
+    this.activePose = 'NEUTRAL'
+    this.holdProgress = 0
+  }
+
   triggerCommandPose(cmd: SemaphoreCommand): void {
     this.commandFlash = cmd
     this.commandFlashTimer = 0.85
@@ -187,11 +193,14 @@ export class SignalmanAvatar {
   }
 
   /** Drawn on crisp pixel-font display pass above world. */
-  drawCommandBadge(ctx: CanvasRenderingContext2D): void {
+  drawCommandBadge(
+    ctx: CanvasRenderingContext2D,
+    badgeLabels?: Readonly<Record<SemaphoreCommand, string>>,
+  ): void {
     if (this.commandFlashTimer <= 0 || !this.commandFlash) return
     const alpha = Math.min(1, this.commandFlashTimer * 2)
     const lift = Math.round((0.85 - this.commandFlashTimer) * 20)
-    const labels: Record<SemaphoreCommand, string> = {
+    const labels: Readonly<Record<SemaphoreCommand, string>> = badgeLabels ?? {
       LEFT: '< KIRI',
       RIGHT: 'KANAN >',
       STOP: 'STOP!',
