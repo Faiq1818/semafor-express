@@ -12,6 +12,7 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   return (
+    // Injecting i18n context and languange feature and detection
     <LocaleProvider>
       <Outlet />
       <TanStackDevtools
