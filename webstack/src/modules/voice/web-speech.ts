@@ -2,12 +2,17 @@ import type { VoiceKeyword } from '../control'
 import { ID_VOICE_LEXICON } from '../i18n'
 import type { VoiceErrorCode, VoiceLexicon } from '../i18n'
 import type {
+  OnDeviceSpeechStatus,
   VoiceAdapterStatus,
   VoiceListener,
   VoiceReading,
   VoiceRecognizerPort,
   VoiceStatusListener,
 } from './port'
+import {
+  checkOnDeviceSpeechSupport,
+  installOnDeviceSpeechPack,
+} from './support'
 import type {
   SpeechRecognitionConstructor,
   SpeechRecognitionErrorEventLike,
@@ -30,6 +35,12 @@ export interface WebSpeechVoiceConfig {
   readonly restartBaseDelayMs: number
   readonly restartMaxDelayMs: number
   readonly maxConsecutiveErrors: number
+  /**
+   * When `true` (default), opportunistically enables `recognition.processLocally`
+   * if `SpeechRecognition.available({ langs, processLocally: true })` reports
+   * `'available'`. Falls back cleanly to standard browser recognition otherwise.
+   */
+  readonly preferLocal: boolean
   readonly customAliases?: Readonly<Record<string, VoiceKeyword>>
   /** Injectable monotonic clock (defaults to `performance.now`). */
   readonly now: () => number
@@ -44,6 +55,7 @@ export const DEFAULT_WEB_SPEECH_CONFIG: WebSpeechVoiceConfig = {
   restartBaseDelayMs: 60,
   restartMaxDelayMs: 1200,
   maxConsecutiveErrors: 5,
+  preferLocal: true,
   now: () => performance.now(),
 }
 
@@ -93,7 +105,13 @@ export function createWebSpeechVoiceRecognizer(
   let recognition: SpeechRecognitionInstance | null = null
   let status: VoiceAdapterStatus = 'idle'
   let errorCode: VoiceErrorCode | null = null
+  let onDeviceStatus: OnDeviceSpeechStatus = 'unsupported'
+  let processingLocally = false
+  let onDeviceCheckSeq = 0
+  let disposed = false
   let shouldBeListening = false
+  const isDisposed = () => disposed
+  const isListeningRequested = () => shouldBeListening
   let isRunning = false
   let consecutiveErrors = 0
   let restartTimerId: ReturnType<typeof setTimeout> | null = null
@@ -101,6 +119,12 @@ export function createWebSpeechVoiceRecognizer(
   let latestReading: VoiceReading | null = null
   const listeners = new Set<VoiceListener>()
   const statusListeners = new Set<VoiceStatusListener>()
+
+  const notifyStatusListeners = () => {
+    for (const listener of statusListeners) {
+      listener(status, errorCode)
+    }
+  }
 
   const setStatus = (
     nextStatus: VoiceAdapterStatus,
@@ -110,10 +134,46 @@ export function createWebSpeechVoiceRecognizer(
     status = nextStatus
     errorCode = nextError
     if (changed) {
-      for (const listener of statusListeners) {
-        listener(status, errorCode)
+      notifyStatusListeners()
+    }
+  }
+
+  const applyLocalModeToRecognition = () => {
+    if (!recognition) {
+      return
+    }
+    if ('processLocally' in recognition || processingLocally) {
+      recognition.processLocally = processingLocally
+    }
+  }
+
+  const refreshOnDeviceStatus = async (): Promise<OnDeviceSpeechStatus> => {
+    const seq = (onDeviceCheckSeq += 1)
+    const targetLang = activeLexicon.speechLang
+    const nextOnDevice = await checkOnDeviceSpeechSupport(
+      RecognitionCtor,
+      targetLang,
+    )
+    if (disposed || seq !== onDeviceCheckSeq) {
+      return onDeviceStatus
+    }
+    const nextLocal = config.preferLocal && nextOnDevice === 'available'
+    const localModeChanged = nextLocal !== processingLocally
+    const changed = nextOnDevice !== onDeviceStatus || localModeChanged
+    onDeviceStatus = nextOnDevice
+    processingLocally = nextLocal
+    applyLocalModeToRecognition()
+    if (localModeChanged && recognition && shouldBeListening && isRunning) {
+      try {
+        recognition.stop()
+      } catch {
+        // Restart will apply the updated processLocally flag cleanly.
       }
     }
+    if (changed) {
+      notifyStatusListeners()
+    }
+    return onDeviceStatus
   }
 
   const clearRestartTimer = () => {
@@ -250,6 +310,9 @@ export function createWebSpeechVoiceRecognizer(
     instance.continuous = config.continuous
     instance.interimResults = config.interimResults
     instance.maxAlternatives = config.maxAlternatives
+    if (processingLocally) {
+      instance.processLocally = true
+    }
 
     instance.onstart = () => {
       isRunning = true
@@ -312,6 +375,7 @@ export function createWebSpeechVoiceRecognizer(
           }
         }
       }
+      void refreshOnDeviceStatus()
     },
 
     setCustomAliases(aliases) {
@@ -326,15 +390,65 @@ export function createWebSpeechVoiceRecognizer(
       return errorCode
     },
 
+    getOnDeviceStatus() {
+      return onDeviceStatus
+    },
+
+    isProcessingLocally() {
+      return processingLocally
+    },
+
+    async checkOnDeviceAvailability() {
+      return refreshOnDeviceStatus()
+    },
+
+    async installLocalPack() {
+      if (disposed || onDeviceStatus === 'downloading') {
+        return false
+      }
+      onDeviceStatus = 'downloading'
+      notifyStatusListeners()
+
+      const installed = await installOnDeviceSpeechPack(
+        RecognitionCtor,
+        activeLexicon.speechLang,
+      )
+      if (isDisposed()) {
+        return false
+      }
+      await refreshOnDeviceStatus()
+
+      if (installed && processingLocally && recognition && shouldBeListening) {
+        try {
+          recognition.stop()
+        } catch {
+          // Restart will apply processLocally on next start.
+        }
+      }
+
+      return installed
+    },
+
     async init() {
+      if (isDisposed()) {
+        return
+      }
       ensureRecognition()
+      await refreshOnDeviceStatus()
     },
 
     async start() {
+      if (isDisposed()) {
+        return
+      }
       ensureRecognition()
       clearRestartTimer()
       shouldBeListening = true
       consecutiveErrors = 0
+      await refreshOnDeviceStatus()
+      if (isDisposed() || !isListeningRequested()) {
+        return
+      }
       setStatus(status === 'listening' ? 'listening' : 'idle', null)
       safeStartRecognition()
     },
@@ -381,6 +495,8 @@ export function createWebSpeechVoiceRecognizer(
     },
 
     dispose() {
+      disposed = true
+      onDeviceCheckSeq += 1
       shouldBeListening = false
       clearRestartTimer()
       speechStartedAtMs = null

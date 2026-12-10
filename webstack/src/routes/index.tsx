@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { PoseCameraDock } from '#/components/pose-dock'
+import { ControlDock } from '#/components/control-dock'
 import { GameEngine2D } from '#/game'
 import type { GameSnapshot, LivePoseInput, SemaphoreCommand } from '#/game'
 import { useTrainControl } from '#/hooks/use-train-control'
@@ -257,11 +257,12 @@ function Home() {
         </div>
       </aside>
 
-      {/* Bottom-Right Pixel Control Dock (Keyboard / Pose + Voice toggle + ID/EN) */}
-      <PoseCameraDock
+      {/* Bottom-Right Pixel Control Dock (Keyboard / Pose + Voice + ID/EN) */}
+      <ControlDock
         videoRef={trainControl.videoRef}
         canvasRef={trainControl.canvasRef}
         snapshot={trainControl.snapshot}
+        browserInfo={trainControl.browserInfo}
         gestureSource={trainControl.gestureSource}
         voiceEnabled={trainControl.voiceEnabled}
         micLevel={trainControl.micLevel}
@@ -271,6 +272,9 @@ function Home() {
         }}
         onVoiceEnabledChange={(enabled) => {
           void trainControl.setVoiceEnabled(enabled)
+        }}
+        onInstallLocalVoicePack={() => {
+          void trainControl.installLocalVoicePack()
         }}
         onStartPose={() => {
           void trainControl.startPose()

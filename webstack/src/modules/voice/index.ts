@@ -14,16 +14,26 @@ export { createMicLevelMeter } from './mic-meter'
 export type { MicLevelListener, MicLevelMeter } from './mic-meter'
 export { createNoopVoiceRecognizer } from './noop-voice'
 export type {
+  OnDeviceSpeechStatus,
   VoiceAdapterStatus,
   VoiceListener,
   VoiceReading,
   VoiceRecognizerPort,
   VoiceStatusListener,
 } from './port'
-export { detectWebSpeechSupport } from './support'
+export {
+  checkOnDeviceSpeechSupport,
+  detectBrowserVersion,
+  detectWebSpeechSupport,
+  installOnDeviceSpeechPack,
+  MIN_SPEECH_BROWSER_VERSIONS,
+} from './support'
 export type {
+  BrowserFamily,
+  BrowserVersionInfo,
   SpeechApiVariant,
   SpeechRecognitionAlternativeLike,
+  SpeechRecognitionAvailabilityOptions,
   SpeechRecognitionConstructor,
   SpeechRecognitionErrorEventLike,
   SpeechRecognitionEventLike,

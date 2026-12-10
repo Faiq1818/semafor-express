@@ -138,6 +138,14 @@ export const ID_MESSAGES: TranslationCatalog = {
     voiceHeardBadge: (transcript) => `Terdengar: "${transcript}"`,
     voiceListeningBadge: (speechLang) => `Suara: mendengarkan (${speechLang})`,
     voiceReadyBadge: 'Suara: siap',
+    voiceLocalBadge: 'Lokal',
+    voiceInstallLocalButton: (speechLang) =>
+      `Unduh Model Lokal (${speechLang})`,
+    voiceInstallingLocalButton: 'Mengunduh Model Lokal...',
+    browserVersionOutdated: ({ browserName, version, minVersion }) =>
+      `${browserName} ${version} di bawah versi minimum (${minVersion}+).`,
+    browserMobileUnsupported: (browserName) =>
+      `${browserName} Android belum mendukung Web Speech API.`,
   },
   arms: {
     raised: 'NAIK',

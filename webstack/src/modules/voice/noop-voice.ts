@@ -30,6 +30,18 @@ export function createNoopVoiceRecognizer(
     getErrorCode() {
       return null
     },
+    getOnDeviceStatus() {
+      return 'unsupported'
+    },
+    isProcessingLocally() {
+      return false
+    },
+    async checkOnDeviceAvailability() {
+      return 'unsupported'
+    },
+    async installLocalPack() {
+      return false
+    },
     async init() {
       // Intentionally no-op.
     },

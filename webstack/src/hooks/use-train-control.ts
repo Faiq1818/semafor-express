@@ -26,6 +26,7 @@ import {
 import type { SessionSnapshot, TrainControlSession } from '#/modules/session'
 import {
   CALIBRATION_KEYWORDS,
+  checkOnDeviceSpeechSupport,
   clearCalibrationProfile,
   computeAverageNoiseFloor,
   createBestVoiceRecognizer,
@@ -37,6 +38,7 @@ import {
   saveCalibrationProfile,
 } from '#/modules/voice'
 import type {
+  BrowserVersionInfo,
   VoiceCalibrationProfile,
   VoiceSupportReport,
 } from '#/modules/voice'
@@ -78,6 +80,8 @@ function createIdleSnapshot(
     voiceStatus: support.supported ? 'idle' : 'unavailable',
     voiceErrorCode: null,
     voiceUnavailableCode: support.reasonCode,
+    voiceOnDeviceStatus: 'unsupported',
+    voiceProcessingLocally: false,
     decision: validateCommand({ gesture: null, voice: null }, validationMode),
     dispatchedAction: null,
     inferenceTimeMs: 0,
@@ -96,12 +100,14 @@ export interface UseTrainControlResult {
   readonly videoRef: React.RefObject<HTMLVideoElement | null>
   readonly canvasRef: React.RefObject<HTMLCanvasElement | null>
   readonly snapshot: SessionSnapshot
+  readonly browserInfo: BrowserVersionInfo
   readonly gestureSource: GestureSource
   readonly voiceEnabled: boolean
   readonly micLevel: number
   readonly calibration: VoiceCalibrationState
   readonly setGestureSource: (source: GestureSource) => Promise<void>
   readonly setVoiceEnabled: (enabled: boolean) => Promise<void>
+  readonly installLocalVoicePack: () => Promise<boolean>
   readonly startPose: () => Promise<void>
   readonly stopPose: () => void
   readonly startCalibration: () => Promise<void>
@@ -262,6 +268,26 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
       ...prev,
       voiceSpeechLang: prev.voiceAvailable ? activeLexicon.speechLang : '',
     }))
+
+    const ctor = voiceSupportRef.current?.constructor ?? null
+    if (ctor) {
+      let cancelled = false
+      void checkOnDeviceSpeechSupport(ctor, activeLexicon.speechLang).then(
+        (onDeviceStatus) => {
+          if (cancelled || sessionRef.current) {
+            return
+          }
+          setSnapshot((prev) => ({
+            ...prev,
+            voiceOnDeviceStatus: onDeviceStatus,
+            voiceProcessingLocally: onDeviceStatus === 'available',
+          }))
+        },
+      )
+      return () => {
+        cancelled = true
+      }
+    }
   }, [activeLexicon, clearCalibrationTimer])
 
   const evaluateKeyboardGesture = useCallback(
@@ -485,6 +511,10 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
         voiceUnsubscribeRef.current?.()
         voiceUnsubscribeRef.current = session.subscribeVoice((reading) => {
           if (calPhaseRef.current === 'word') {
+            setSnapshot((prev) => ({
+              ...prev,
+              voiceReading: reading,
+            }))
             const nowMs = reading.timestampMs
             if (
               nowMs - calLastCaptureAtRef.current <
@@ -512,6 +542,11 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
               holdTrackerRef.current.getActiveGesture(),
               reading.timestampMs,
             )
+          } else if (!isPoseLoopActiveRef.current) {
+            setSnapshot((prev) => ({
+              ...prev,
+              voiceReading: reading,
+            }))
           }
         })
 
@@ -715,16 +750,25 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
     }
   }, [clearCalibrationTimer, stopPoseLoop])
 
+  const installLocalVoicePack = useCallback(async (): Promise<boolean> => {
+    const session = ensureSession()
+    const installed = await session.installLocalVoicePack()
+    setSnapshot(session.getSnapshot())
+    return installed
+  }, [ensureSession])
+
   return {
     videoRef,
     canvasRef,
     snapshot,
+    browserInfo: voiceSupportRef.current.browser,
     gestureSource,
     voiceEnabled,
     micLevel,
     calibration,
     setGestureSource,
     setVoiceEnabled,
+    installLocalVoicePack,
     startPose,
     stopPose,
     startCalibration,

@@ -7,6 +7,9 @@ import type {
 
 export type VoiceAdapterStatus = 'idle' | 'listening' | 'unavailable' | 'error'
 
+export type OnDeviceSpeechStatus =
+  'available' | 'downloadable' | 'downloading' | 'unavailable' | 'unsupported'
+
 export interface VoiceReading {
   readonly keyword: VoiceKeyword | null
   readonly rawTranscript: string | null
@@ -37,6 +40,10 @@ export interface VoiceRecognizerPort {
   setCustomAliases: (aliases: Readonly<Record<string, VoiceKeyword>>) => void
   getStatus: () => VoiceAdapterStatus
   getErrorCode: () => VoiceErrorCode | null
+  getOnDeviceStatus: () => OnDeviceSpeechStatus
+  isProcessingLocally: () => boolean
+  checkOnDeviceAvailability: () => Promise<OnDeviceSpeechStatus>
+  installLocalPack: () => Promise<boolean>
   init: () => Promise<void>
   start: () => Promise<void>
   stop: () => void

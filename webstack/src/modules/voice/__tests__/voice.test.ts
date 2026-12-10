@@ -1,14 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EN_VOICE_LEXICON, ID_VOICE_LEXICON } from '../../i18n'
 import {
+  checkOnDeviceSpeechSupport,
   computeAverageNoiseFloor,
   createBestVoiceRecognizer,
   createWebSpeechVoiceRecognizer,
+  detectBrowserVersion,
   detectWebSpeechSupport,
   evaluateMicHealth,
   extractCalibrationToken,
   extractKeywordFromTranscript,
   extractMatchFromSpeechResult,
+  installOnDeviceSpeechPack,
   levenshteinDistance,
 } from '../index'
 import type {
@@ -296,5 +299,123 @@ describe('voice calibration helpers', () => {
     expect(extractCalibrationToken('belok kiri.')).toBe('kiri')
     expect(extractCalibrationToken('a')).toBeNull()
     expect(extractCalibrationToken('')).toBeNull()
+  })
+})
+
+describe('browser version checking & on-device SpeechRecognition', () => {
+  it('parses major browser families and checks MDN minimum versions', () => {
+    expect(
+      detectBrowserVersion(
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/135.0.0.0 Safari/537.36',
+      ),
+    ).toMatchObject({
+      family: 'chrome',
+      version: 135,
+      minSupportedVersion: 25,
+      meetsMinimumVersion: true,
+    })
+
+    expect(
+      detectBrowserVersion(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0',
+      ),
+    ).toMatchObject({
+      family: 'edge',
+      version: 130,
+      minSupportedVersion: 79,
+      meetsMinimumVersion: true,
+    })
+
+    expect(
+      detectBrowserVersion(
+        'Mozilla/5.0 (X11; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0',
+      ),
+    ).toMatchObject({
+      family: 'firefox',
+      version: 136,
+      minSupportedVersion: 160,
+      meetsMinimumVersion: false,
+    })
+
+    expect(
+      detectBrowserVersion(
+        'Mozilla/5.0 (X11; Linux x86_64; rv:160.0) Gecko/20100101 Firefox/160.0',
+      ),
+    ).toMatchObject({
+      family: 'firefox',
+      version: 160,
+      minSupportedVersion: 160,
+      meetsMinimumVersion: true,
+    })
+
+    expect(
+      detectBrowserVersion(
+        'Mozilla/5.0 (Android 14; Mobile; rv:160.0) Gecko/160.0 Firefox/160.0',
+      ),
+    ).toMatchObject({
+      family: 'firefox',
+      version: 160,
+      minSupportedVersion: null,
+      meetsMinimumVersion: false,
+    })
+
+    expect(
+      detectBrowserVersion(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
+      ),
+    ).toMatchObject({
+      family: 'safari',
+      version: 17.4,
+      minSupportedVersion: 14.1,
+      meetsMinimumVersion: true,
+    })
+  })
+
+  it('checks availability, installs local pack, and enables processLocally', async () => {
+    let packStatus = 'downloadable'
+
+    class LocalCapableSpeechRecognition extends FakeSpeechRecognition {
+      processLocally = false
+      static available = vi.fn(async () => packStatus)
+      static install = vi.fn(async () => {
+        packStatus = 'available'
+        return true
+      })
+    }
+
+    expect(
+      await checkOnDeviceSpeechSupport(FakeSpeechRecognition, 'id-ID'),
+    ).toBe('unsupported')
+    expect(
+      await checkOnDeviceSpeechSupport(LocalCapableSpeechRecognition, 'id-ID'),
+    ).toBe('downloadable')
+
+    const recognizer = createWebSpeechVoiceRecognizer(
+      LocalCapableSpeechRecognition,
+      { lexicon: ID_VOICE_LEXICON, preferLocal: true },
+    )
+
+    await recognizer.start()
+    const instance =
+      FakeSpeechRecognition.latest as LocalCapableSpeechRecognition
+    expect(recognizer.getOnDeviceStatus()).toBe('downloadable')
+    expect(recognizer.isProcessingLocally()).toBe(false)
+    expect(instance.processLocally).toBe(false)
+
+    const installed = await recognizer.installLocalPack()
+    expect(installed).toBe(true)
+    expect(LocalCapableSpeechRecognition.install).toHaveBeenCalledWith({
+      langs: ['id-ID'],
+      processLocally: true,
+    })
+    expect(recognizer.getOnDeviceStatus()).toBe('available')
+    expect(recognizer.isProcessingLocally()).toBe(true)
+    expect(instance.processLocally).toBe(true)
+
+    expect(
+      await installOnDeviceSpeechPack(FakeSpeechRecognition, 'id-ID'),
+    ).toBe(false)
+
+    recognizer.dispose()
   })
 })

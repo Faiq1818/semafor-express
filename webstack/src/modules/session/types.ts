@@ -11,7 +11,11 @@ import type {
 } from '../i18n'
 import type { PoseEvaluation } from '../pose/domain'
 import type { PoseDetectionResult } from '../pose/port'
-import type { VoiceAdapterStatus, VoiceReading } from '../voice'
+import type {
+  OnDeviceSpeechStatus,
+  VoiceAdapterStatus,
+  VoiceReading,
+} from '../voice'
 
 export type SessionStatus = 'idle' | 'loading' | 'running' | 'error'
 
@@ -32,6 +36,8 @@ export interface SessionSnapshot {
   readonly voiceStatus: VoiceAdapterStatus
   readonly voiceErrorCode: VoiceErrorCode | null
   readonly voiceUnavailableCode: VoiceUnavailableReasonCode | null
+  readonly voiceOnDeviceStatus: OnDeviceSpeechStatus
+  readonly voiceProcessingLocally: boolean
   readonly decision: CommandDecision
   /** Non-null only on the edge frame when a newly accepted action should fire. */
   readonly dispatchedAction: ExecutableTrainAction | null

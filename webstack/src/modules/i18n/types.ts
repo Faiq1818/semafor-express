@@ -139,6 +139,15 @@ export interface TranslationCatalog {
     readonly voiceHeardBadge: (transcript: string) => string
     readonly voiceListeningBadge: (speechLang: string) => string
     readonly voiceReadyBadge: string
+    readonly voiceLocalBadge: string
+    readonly voiceInstallLocalButton: (speechLang: string) => string
+    readonly voiceInstallingLocalButton: string
+    readonly browserVersionOutdated: (params: {
+      browserName: string
+      version: number
+      minVersion: number
+    }) => string
+    readonly browserMobileUnsupported: (browserName: string) => string
   }
   readonly arms: {
     readonly raised: string

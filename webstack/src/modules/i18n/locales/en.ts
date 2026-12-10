@@ -133,6 +133,14 @@ export const EN_MESSAGES: TranslationCatalog = {
     voiceHeardBadge: (transcript) => `Heard: "${transcript}"`,
     voiceListeningBadge: (speechLang) => `Voice: listening (${speechLang})`,
     voiceReadyBadge: 'Voice: ready',
+    voiceLocalBadge: 'Local',
+    voiceInstallLocalButton: (speechLang) =>
+      `Download Local Model (${speechLang})`,
+    voiceInstallingLocalButton: 'Downloading Local Model...',
+    browserVersionOutdated: ({ browserName, version, minVersion }) =>
+      `${browserName} ${version} is below minimum supported version (${minVersion}+).`,
+    browserMobileUnsupported: (browserName) =>
+      `${browserName} on Android does not support Web Speech API yet.`,
   },
   arms: {
     raised: 'UP',

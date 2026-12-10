@@ -29,6 +29,7 @@ export interface TrainControlSession<TFrame> {
   initVoice: () => Promise<void>
   startVoice: () => Promise<void>
   stopVoice: () => void
+  installLocalVoicePack: () => Promise<boolean>
   setVoiceLexicon: (lexicon: VoiceLexicon) => SessionSnapshot
   setVoiceCustomAliases: (
     aliases: Readonly<Record<string, VoiceKeyword>>,
@@ -67,6 +68,8 @@ function createInitialSnapshot(
     voiceStatus: voice.getStatus(),
     voiceErrorCode: voice.getErrorCode(),
     voiceUnavailableCode: voice.unavailableReasonCode,
+    voiceOnDeviceStatus: voice.getOnDeviceStatus(),
+    voiceProcessingLocally: voice.isProcessingLocally(),
     decision: validateCommand({ gesture: null, voice: null }, validationMode),
     dispatchedAction: null,
     inferenceTimeMs: 0,
@@ -94,6 +97,8 @@ export function createTrainControlSession<TFrame>(
     | 'voiceStatus'
     | 'voiceErrorCode'
     | 'voiceUnavailableCode'
+    | 'voiceOnDeviceStatus'
+    | 'voiceProcessingLocally'
   > => ({
     voiceAdapterKind: deps.voiceRecognizer.kind,
     voiceAvailable: deps.voiceRecognizer.available,
@@ -101,6 +106,8 @@ export function createTrainControlSession<TFrame>(
     voiceStatus: deps.voiceRecognizer.getStatus(),
     voiceErrorCode: deps.voiceRecognizer.getErrorCode(),
     voiceUnavailableCode: deps.voiceRecognizer.unavailableReasonCode,
+    voiceOnDeviceStatus: deps.voiceRecognizer.getOnDeviceStatus(),
+    voiceProcessingLocally: deps.voiceRecognizer.isProcessingLocally(),
   })
 
   const evaluateAndDispatch = (
@@ -206,6 +213,12 @@ export function createTrainControlSession<TFrame>(
       snapshot = { ...snapshot, ...syncVoiceMeta(), voiceReading: null }
     },
 
+    async installLocalVoicePack() {
+      const installed = await deps.voiceRecognizer.installLocalPack()
+      snapshot = { ...snapshot, ...syncVoiceMeta() }
+      return installed
+    },
+
     setVoiceLexicon(lexicon) {
       deps.voiceRecognizer.setLexicon(lexicon)
       snapshot = { ...snapshot, ...syncVoiceMeta(), voiceReading: null }
@@ -224,6 +237,7 @@ export function createTrainControlSession<TFrame>(
       return deps.voiceRecognizer.subscribeStatus((voiceStatus, voiceError) => {
         snapshot = {
           ...snapshot,
+          ...syncVoiceMeta(),
           voiceStatus,
           voiceErrorCode: voiceError,
         }
