@@ -30,6 +30,7 @@ export class GameEngine2D {
   readonly sound: SoundFX
 
   private readonly onStateChange: (snapshot: GameSnapshot) => void
+  private readonly onFrameRendered?: (nowMs: number) => void
   private labels: GameLabels | undefined
 
   state: GameStatus = 'IDLE'
@@ -64,6 +65,7 @@ export class GameEngine2D {
     this.fx = new ParticlesFX()
     this.sound = new SoundFX()
     this.onStateChange = options.onStateChange ?? (() => undefined)
+    this.onFrameRendered = options.onFrameRendered
     this.labels = options.labels
   }
 
@@ -78,6 +80,7 @@ export class GameEngine2D {
       this._lastTime = now
       this.update(rawDt)
       this.render()
+      this.onFrameRendered?.(performance.now())
       this._rafId = window.requestAnimationFrame(tick)
     }
     this._lastTime = performance.now()

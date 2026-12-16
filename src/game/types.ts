@@ -102,5 +102,6 @@ export interface GameLabels {
 
 export interface GameEngineOptions {
   onStateChange?: (snapshot: GameSnapshot) => void
+  onFrameRendered?: (nowMs: number) => void
   labels?: GameLabels
 }

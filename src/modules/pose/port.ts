@@ -6,6 +6,8 @@ export interface PoseDetectionResult {
   readonly inferenceTimeMs: number
 }
 
+export type PoseComputeDelegate = 'GPU' | 'CPU'
+
 /**
  * Port interface for pose detection backends. Keeps the session controller
  * independent from MediaPipe or browser-specific video elements.
@@ -13,5 +15,6 @@ export interface PoseDetectionResult {
 export interface PoseDetectorPort<TFrame = HTMLVideoElement> {
   init: () => Promise<void>
   detect: (frame: TFrame, timestampMs: number) => PoseDetectionResult
+  getActiveDelegate?: () => PoseComputeDelegate | null
   dispose: () => void
 }

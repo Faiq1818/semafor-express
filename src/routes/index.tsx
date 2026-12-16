@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { BenchmarkPanel } from '#/components/benchmark'
 import { ControlDock } from '#/components/control-dock'
 import { GameEngine2D } from '#/game'
 import type { GameSnapshot, LivePoseInput, SemaphoreCommand } from '#/game'
+import { useBenchmark } from '#/hooks/use-benchmark'
 import { useTrainControl } from '#/hooks/use-train-control'
 import type { GestureIntent } from '#/modules/control'
 import { useI18n } from '#/modules/i18n'
@@ -78,6 +80,7 @@ function Home() {
   const containerRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<GameEngine2D | null>(null)
   const [snapshot, setSnapshot] = useState<GameSnapshot>(INITIAL_SNAPSHOT)
+  const benchmark = useBenchmark()
 
   useEffect(() => {
     const container = containerRef.current
@@ -87,6 +90,7 @@ function Home() {
       onStateChange: (next) => {
         setSnapshot(next)
       },
+      onFrameRendered: benchmark.onFrameRendered,
       labels: messages.game,
     })
     engineRef.current = engine
@@ -96,7 +100,7 @@ function Home() {
       engine.dispose()
       engineRef.current = null
     }
-  }, [])
+  }, [benchmark.onFrameRendered])
 
   useEffect(() => {
     engineRef.current?.setLabels(messages.game)
@@ -123,6 +127,8 @@ function Home() {
     onCommand: handleCommand,
     onCameraStop: handleCameraStop,
     voiceLexicon,
+    poseDelegate: benchmark.poseDelegate,
+    telemetry: benchmark.telemetry,
   })
 
   useEffect(() => {
@@ -256,6 +262,19 @@ function Home() {
           </button>
         </div>
       </aside>
+
+      {/* Optional In-App Benchmark Overlay (?bench=1) */}
+      {benchmark.collector ? (
+        <BenchmarkPanel
+          collector={benchmark.collector}
+          gestureSource={trainControl.gestureSource}
+          gameState={snapshot.state}
+          poseDelegate={trainControl.snapshot.poseDelegate}
+          voiceEnabled={trainControl.voiceEnabled}
+          voiceProcessingLocally={trainControl.snapshot.voiceProcessingLocally}
+          environment={benchmark.environment}
+        />
+      ) : null}
 
       {/* Bottom-Right Pixel Control Dock (Keyboard / Pose + Voice + ID/EN) */}
       <ControlDock

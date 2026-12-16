@@ -6,6 +6,7 @@ import type { MediaPipeDelegate, MediaPipePoseConfig } from './config'
 type VisionFileset = Parameters<typeof PoseLandmarker.createFromOptions>[0]
 
 export interface PoseLandmarkerAdapter {
+  readonly activeDelegate: MediaPipeDelegate
   detect: (video: HTMLVideoElement, timestampMs: number) => PoseFrame | null
   close: () => void
 }
@@ -33,6 +34,7 @@ export async function createPoseLandmarkerAdapter(
   config: MediaPipePoseConfig,
 ): Promise<PoseLandmarkerAdapter> {
   let landmarker: PoseLandmarker
+  let activeDelegate: MediaPipeDelegate = config.delegate
 
   try {
     landmarker = await PoseLandmarker.createFromOptions(
@@ -43,6 +45,7 @@ export async function createPoseLandmarkerAdapter(
     if (config.delegate === 'CPU') {
       throw error
     }
+    activeDelegate = 'CPU'
     landmarker = await PoseLandmarker.createFromOptions(
       fileset,
       buildOptions(config, 'CPU'),
@@ -50,6 +53,7 @@ export async function createPoseLandmarkerAdapter(
   }
 
   return {
+    activeDelegate,
     detect(video, timestampMs) {
       const result = landmarker.detectForVideo(video, timestampMs)
       if (result.landmarks.length === 0 || result.landmarks[0].length === 0) {

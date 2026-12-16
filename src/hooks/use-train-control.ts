@@ -18,6 +18,7 @@ import {
   startWebcamStream,
   stopWebcamStream,
 } from '#/modules/pose'
+import type { MediaPipeDelegate, PoseComputeDelegate } from '#/modules/pose'
 import {
   createTrainControlSession,
   toGameCommand,
@@ -84,9 +85,28 @@ function createIdleSnapshot(
     voiceProcessingLocally: false,
     decision: validateCommand({ gesture: null, voice: null }, validationMode),
     dispatchedAction: null,
+    poseDelegate: null,
     inferenceTimeMs: 0,
     timestampMs: 0,
   }
+}
+
+export interface TrainControlTelemetrySink {
+  readonly onPoseFrame?: (data: {
+    readonly inferenceTimeMs: number
+    readonly timestampMs: number
+    readonly delegate: PoseComputeDelegate | null
+  }) => void
+  readonly onVoiceMatch?: (data: {
+    readonly latencyMs: number
+    readonly readingTimestampMs: number
+    readonly isLocal: boolean
+  }) => void
+  readonly onCommandDispatched?: (data: {
+    readonly command: SemaphoreCommand
+    readonly inputStartMs: number
+    readonly dispatchedAtMs: number
+  }) => void
 }
 
 export interface GamePoseSink {
@@ -94,6 +114,8 @@ export interface GamePoseSink {
   readonly onCommand?: (command: SemaphoreCommand) => void
   readonly onCameraStop?: () => void
   readonly voiceLexicon?: VoiceLexicon
+  readonly poseDelegate?: MediaPipeDelegate
+  readonly telemetry?: TrainControlTelemetrySink
 }
 
 export interface UseTrainControlResult {
@@ -144,6 +166,10 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
   const isPoseLoopActiveRef = useRef(false)
   const lastVideoTimeRef = useRef(-1)
   const lastInferenceAtRef = useRef(0)
+  const poseCandidateGestureRef = useRef<GestureIntent | null>(null)
+  const poseCandidateStartedAtRef = useRef<number | null>(null)
+  const lastKeyGestureRef = useRef<GestureIntent | null>(null)
+  const lastKeyStartedAtRef = useRef<number | null>(null)
 
   const gestureSourceRef = useRef<GestureSource>('keyboard')
   const voiceEnabledRef = useRef(false)
@@ -187,8 +213,13 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
     useCallback((): TrainControlSession<HTMLVideoElement> => {
       if (!sessionRef.current) {
         const savedProfile = loadCalibrationProfile(lexiconRef.current.locale)
+        const preferredDelegate = sinkRef.current?.poseDelegate
         sessionRef.current = createTrainControlSession({
-          poseDetector: createMediaPipePoseDetector(),
+          poseDetector: createMediaPipePoseDetector(
+            preferredDelegate
+              ? { mediapipe: { delegate: preferredDelegate } }
+              : undefined,
+          ),
           voiceRecognizer: createBestVoiceRecognizer({
             webSpeech: {
               lexicon: lexiconRef.current,
@@ -300,7 +331,27 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
       }
 
       if (next.dispatchedAction !== null && !isCalibrating()) {
-        sinkRef.current?.onCommand?.(toGameCommand(next.dispatchedAction))
+        const command = toGameCommand(next.dispatchedAction)
+        const dispatchedAtMs = performance.now()
+        const keyStartMs = lastKeyStartedAtRef.current ?? timestampMs
+        const voiceReading = next.voiceReading
+        const voiceStartMs =
+          voiceEnabledRef.current &&
+          voiceReading !== null &&
+          voiceReading.latencyMs !== null
+            ? voiceReading.timestampMs - voiceReading.latencyMs
+            : null
+        const inputStartMs =
+          voiceStartMs !== null
+            ? Math.max(keyStartMs, voiceStartMs)
+            : keyStartMs
+
+        sinkRef.current?.telemetry?.onCommandDispatched?.({
+          command,
+          inputStartMs,
+          dispatchedAtMs,
+        })
+        sinkRef.current?.onCommand?.(command)
       }
 
       setSnapshot(next)
@@ -316,6 +367,8 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
     }
     lastVideoTimeRef.current = -1
     lastInferenceAtRef.current = 0
+    poseCandidateGestureRef.current = null
+    poseCandidateStartedAtRef.current = null
   }, [])
 
   const stopPoseOnly = useCallback(() => {
@@ -416,8 +469,23 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
           lastVideoTimeRef.current = currentVideo.currentTime
           lastInferenceAtRef.current = nowMs
 
+          const detectStartedAtMs = performance.now()
           const { detection, snapshot: nextSnapshot } =
             currentSession.processFrame(currentVideo, nowMs)
+
+          sinkRef.current?.telemetry?.onPoseFrame?.({
+            inferenceTimeMs: detection.inferenceTimeMs,
+            timestampMs: nowMs,
+            delegate: nextSnapshot.poseDelegate,
+          })
+
+          const observedGesture =
+            nextSnapshot.candidateGesture ?? nextSnapshot.stableGesture
+          if (observedGesture !== poseCandidateGestureRef.current) {
+            poseCandidateGestureRef.current = observedGesture
+            poseCandidateStartedAtRef.current =
+              observedGesture !== null ? detectStartedAtMs : null
+          }
 
           if (currentCanvas) {
             if (
@@ -437,9 +505,28 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
 
           sinkRef.current?.onLivePose?.(toGameLivePoseInput(nextSnapshot))
           if (nextSnapshot.dispatchedAction !== null && !isCalibrating()) {
-            sinkRef.current?.onCommand?.(
-              toGameCommand(nextSnapshot.dispatchedAction),
-            )
+            const command = toGameCommand(nextSnapshot.dispatchedAction)
+            const dispatchedAtMs = performance.now()
+            const poseStartMs =
+              poseCandidateStartedAtRef.current ?? detectStartedAtMs
+            const voiceReading = nextSnapshot.voiceReading
+            const voiceStartMs =
+              voiceEnabledRef.current &&
+              voiceReading !== null &&
+              voiceReading.latencyMs !== null
+                ? voiceReading.timestampMs - voiceReading.latencyMs
+                : null
+            const inputStartMs =
+              voiceStartMs !== null
+                ? Math.max(poseStartMs, voiceStartMs)
+                : poseStartMs
+
+            sinkRef.current?.telemetry?.onCommandDispatched?.({
+              command,
+              inputStartMs,
+              dispatchedAtMs,
+            })
+            sinkRef.current?.onCommand?.(command)
           }
 
           setSnapshot(nextSnapshot)
@@ -535,6 +622,18 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
               advanceCalibrationStep()
             }
             return
+          }
+
+          if (
+            reading.keyword !== null &&
+            reading.latencyMs !== null &&
+            !isCalibrating()
+          ) {
+            sinkRef.current?.telemetry?.onVoiceMatch?.({
+              latencyMs: reading.latencyMs,
+              readingTimestampMs: reading.timestampMs,
+              isLocal: session.getSnapshot().voiceProcessingLocally,
+            })
           }
 
           if (gestureSourceRef.current === 'keyboard') {
@@ -698,8 +797,13 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
       if (e.repeat || !mapKeyToGesture(e.key)) {
         return
       }
+      const nowMs = performance.now()
       const active = holdTrackerRef.current.press(e.key)
-      evaluateKeyboardGesture(active, performance.now())
+      if (active !== lastKeyGestureRef.current) {
+        lastKeyGestureRef.current = active
+        lastKeyStartedAtRef.current = active !== null ? nowMs : null
+      }
+      evaluateKeyboardGesture(active, nowMs)
     }
 
     const onKeyUp = (e: KeyboardEvent) => {
@@ -709,8 +813,13 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
       if (!mapKeyToGesture(e.key)) {
         return
       }
+      const nowMs = performance.now()
       const active = holdTrackerRef.current.release(e.key)
-      evaluateKeyboardGesture(active, performance.now())
+      if (active !== lastKeyGestureRef.current) {
+        lastKeyGestureRef.current = active
+        lastKeyStartedAtRef.current = active !== null ? nowMs : null
+      }
+      evaluateKeyboardGesture(active, nowMs)
     }
 
     const onBlur = () => {
@@ -719,6 +828,8 @@ export function useTrainControl(sink?: GamePoseSink): UseTrainControlResult {
       }
       if (holdTrackerRef.current.getActiveGesture() !== null) {
         holdTrackerRef.current.clear()
+        lastKeyGestureRef.current = null
+        lastKeyStartedAtRef.current = null
         evaluateKeyboardGesture(null, performance.now())
       }
     }

@@ -4,15 +4,6 @@
 
 Gim kontrol rel kereta multimodal berbasis gestur pose tubuh (MediaPipe Pose Landmarker), perintah suara (Web Speech API), dan keyboard.
 
-## Struktur Direktori
-
-| Direktori        | Isi                                                                                                 |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| `src/`           | Kode sumber aplikasi web (Vite, React, TanStack Router, MediaPipe, Web Speech API, game engine 2D). |
-| `assets/`        | Aset statis gim (sprite avatar juru sinyal).                                                        |
-| `docs/diagrams/` | Diagram arsitektur dan alur sistem (`.drawio`).                                                     |
-| `docs/laporan/`  | Dokumen laporan LaTeX.                                                                              |
-
 ## Prasyarat
 
 - Node.js 22+ dan `npm`
@@ -49,18 +40,21 @@ npm run lint     # jalankan ESLint
 npm run check    # cek format Prettier
 ```
 
-## Kontrol
+## Benchmark (FPS & Latensi)
 
-Mode input dapat dipilih sebagai kombinasi: `Keyboard` atau `Pose` (saling eksklusif), ditambah toggle `Suara` secara independen. Bahasa antarmuka dan pengenalan suara mendukung `ID` dan `EN`.
+Gunakan build produksi agar hasil tidak terpengaruh overhead mode dev:
 
-| Perintah              | Gestur Pose           | Keyboard           | Suara (ID / EN)   |
-| --------------------- | --------------------- | ------------------ | ----------------- |
-| Belok Kiri (`LEFT`)   | Angkat tangan kiri    | `A` / `ArrowLeft`  | `kiri` / `left`   |
-| Belok Kanan (`RIGHT`) | Angkat tangan kanan   | `D` / `ArrowRight` | `kanan` / `right` |
-| Berhenti (`STOP`)     | Turunkan kedua tangan | `S` / `ArrowDown`  | `stop` / `stop`   |
-| Jalan (`GO`)          | Angkat kedua tangan   | `W` / `ArrowUp`    | `jalan` / `go`    |
+```bash
+npm run build && npm run preview
+```
 
-Saat mode `Suara` aktif, perintah hanya dieksekusi jika gestur/keyboard dan perintah suara cocok dalam jendela sinkronisasi.
+Buka salah satu URL berikut di browser:
+
+- `http://localhost:4173/?bench=1` — aktifkan panel benchmark (delegate: GPU)
+- `http://localhost:4173/?bench=1&delegate=cpu` — paksa inferensi pose menggunakan CPU
+
+- `https://semaforx.kerapu.net/?bench=1` — aktifkan panel benchmark (delegate: GPU)
+- `https://semaforx.kerapu.net/?bench=1&delegate=cpu` — paksa inferensi pose menggunakan CPU
 
 ## License
 
