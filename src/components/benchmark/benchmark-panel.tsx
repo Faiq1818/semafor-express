@@ -273,11 +273,31 @@ export function BenchmarkPanel({
             <table className="w-full border-collapse text-left font-mono text-[9px]">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100 text-slate-600">
-                  <th className="px-1.5 py-1">Mode</th>
-                  <th className="px-1 py-1 text-right">FPS</th>
-                  <th className="px-1 py-1 text-right">Pose</th>
-                  <th className="px-1 py-1 text-right">Voice</th>
-                  <th className="px-1 py-1 text-right">Total</th>
+                  <th className="px-1.5 py-1 align-bottom">Mode</th>
+                  <th className="px-1 py-1 text-right">
+                    FPS
+                    <span className="block text-[8px] font-normal text-slate-400">
+                      avg/min
+                    </span>
+                  </th>
+                  <th className="px-1 py-1 text-right">
+                    Pose
+                    <span className="block text-[8px] font-normal text-slate-400">
+                      (ms)
+                    </span>
+                  </th>
+                  <th className="px-1 py-1 text-right">
+                    Voice
+                    <span className="block text-[8px] font-normal text-slate-400">
+                      (ms)
+                    </span>
+                  </th>
+                  <th className="px-1 py-1 text-right">
+                    Total
+                    <span className="block text-[8px] font-normal text-slate-400">
+                      (ms)
+                    </span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
