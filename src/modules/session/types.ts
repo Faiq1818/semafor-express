@@ -10,7 +10,7 @@ import type {
   VoiceUnavailableReasonCode,
 } from '../i18n'
 import type { PoseEvaluation } from '../pose/domain'
-import type { PoseDetectionResult } from '../pose/port'
+import type { PoseComputeDelegate, PoseDetectionResult } from '../pose/port'
 import type {
   OnDeviceSpeechStatus,
   VoiceAdapterStatus,
@@ -41,6 +41,7 @@ export interface SessionSnapshot {
   readonly decision: CommandDecision
   /** Non-null only on the edge frame when a newly accepted action should fire. */
   readonly dispatchedAction: ExecutableTrainAction | null
+  readonly poseDelegate: PoseComputeDelegate | null
   readonly inferenceTimeMs: number
   readonly timestampMs: number
 }

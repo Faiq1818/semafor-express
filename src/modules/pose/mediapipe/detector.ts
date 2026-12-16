@@ -70,6 +70,10 @@ export function createMediaPipePoseDetector(
       }
     },
 
+    getActiveDelegate() {
+      return poseAdapter?.activeDelegate ?? null
+    },
+
     dispose() {
       poseAdapter?.close()
       poseAdapter = null

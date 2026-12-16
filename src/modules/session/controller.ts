@@ -72,6 +72,7 @@ function createInitialSnapshot(
     voiceProcessingLocally: voice.isProcessingLocally(),
     decision: validateCommand({ gesture: null, voice: null }, validationMode),
     dispatchedAction: null,
+    poseDelegate: null,
     inferenceTimeMs: 0,
     timestampMs: 0,
   }
@@ -153,6 +154,7 @@ export function createTrainControlSession<TFrame>(
         snapshot = {
           ...snapshot,
           ...syncVoiceMeta(),
+          poseDelegate: deps.poseDetector.getActiveDelegate?.() ?? null,
           status: 'running',
           errorCode: null,
           errorDetail: null,
@@ -182,6 +184,7 @@ export function createTrainControlSession<TFrame>(
         snapshot = {
           ...snapshot,
           ...syncVoiceMeta(),
+          poseDelegate: deps.poseDetector.getActiveDelegate?.() ?? null,
           status: 'running',
           errorCode: null,
           errorDetail: null,
@@ -288,6 +291,7 @@ export function createTrainControlSession<TFrame>(
         ...syncVoiceMeta(),
         decision,
         dispatchedAction,
+        poseDelegate: deps.poseDetector.getActiveDelegate?.() ?? null,
         inferenceTimeMs: detection.inferenceTimeMs,
         timestampMs,
       }
