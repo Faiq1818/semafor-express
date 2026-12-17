@@ -235,10 +235,11 @@ Pose + Suara (Rule 5) & \texttt{[Isi]} & \texttt{[Isi]} & \texttt{[Isi]} & \text
 }
 \end{table}
 
+\clearpage
 \subsection{Ketahanan terhadap Cahaya, Jarak, dan Multi-Orang}
 Pengujian ketahanan mengevaluasi perilaku \textit{pipeline} pada empat dimensi lingkungan --- pencahayaan, objek latar, jarak kamera, dan kehadiran lebih dari satu orang --- sebagaimana dirangkum pada Tabel~\ref{tab:ketahanan}. Seluruh pengujian dilakukan menggunakan \textit{webcam} Logitech C270 HD sehingga hasil pada dimensi jarak bergantung pada \textit{field of view} lensa yang dipakai.
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
 \caption{Evaluasi ketahanan deteksi pose terhadap pencahayaan, objek latar, jarak, dan lebih dari satu orang (perangkat uji: \textit{webcam} Logitech C270 HD).}
 \label{tab:ketahanan}
@@ -263,11 +264,12 @@ Pengujian ketahanan mengevaluasi perilaku \textit{pipeline} pada empat dimensi l
 \end{tabular}%
 }
 \end{table}
+\FloatBarrier
 
 \section{Pembagian Kerja}
 Pelaksanaan pengembangan game, pengujian, pembuatan video demo, serta penyusunan dokumentasi dibagi secara merata antar anggota kelompok seperti ditunjukkan pada Tabel~\ref{tab:kerja}.
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
 \caption{Pembagian tugas anggota kelompok.}
 \label{tab:kerja}
@@ -284,6 +286,7 @@ Pelaksanaan pengembangan game, pengujian, pembuatan video demo, serta penyusunan
 \end{tabular}%
 }
 \end{table}
+\FloatBarrier
 
 \section{Kesimpulan}
 Semafor Express berhasil mengimplementasikan game interaktif multimodal berbasis web yang memadukan deteksi pose tubuh berbasis MediaPipe (\textit{pose landmarker lite}), pengenalan suara dwibahasa (Web Speech API dengan pencocokan fonetik/Levenshtein dan kalibrasi \textit{noise floor}), serta simulasi pengaturan rel kereta 2D bergaya \textit{pixel-art} pada 60 FPS. Penerapan normalisasi skala bahu, \textit{temporal stabilizer} 4 frame, jendela sinkronisasi suara 2500 ms, validator \textit{Rule 5}, dan \textit{edge-trigger} secara efektif mengurangi kesalahan pemicuan tanpa mengorbankan responsivitas, sementara seluruh pemrosesan video tetap dijaga secara lokal di sisi klien demi privasi pengguna.
