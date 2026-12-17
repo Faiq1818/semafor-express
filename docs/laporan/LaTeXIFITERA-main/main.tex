@@ -127,46 +127,7 @@ Seluruh pemrosesan visi komputer, pengenalan suara, dan perenderan arena berjala
 
 \begin{figure}[htbp]
 \centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[
-    node distance=0.55cm and 0.65cm,
-    box/.style={rectangle, draw=black, thick, rounded corners=2pt, align=center, font=\footnotesize, minimum height=1.05cm, inner sep=5pt, fill=white},
-    emph/.style={box, line width=1.1pt, fill=gray!10},
-    arr/.style={-{Stealth[length=2.4mm]}, thick}
-]
-% Jalur Pose
-\node[box] (cam) {Webcam\\640$\times$480\\(\texttt{getUserMedia})};
-\node[box, right=of cam] (gate) {Frame Gate\\rAF $\rightarrow$ 15 FPS\\($\Delta t \ge 66{,}7$ ms)};
-\node[emph, right=of gate] (mp) {MediaPipe\\Pose Landmarker\\(Lite, GPU$\to$CPU)};
-\node[box, right=of mp] (arm) {Evaluasi Lengan\\Skala Bahu $S$\\\& Klasifikasi};
-\node[box, right=of arm] (stab) {Stabilizer\\Confirm: 4 frame\\Clear: 2 frame};
-
-% Jalur Suara
-\node[box, below=0.9cm of cam] (mic) {Mikrofon\\Web Speech API\\(\texttt{id-ID}/\texttt{en-US})};
-\node[box, right=of mic] (cal) {Meter RMS\\\& Kalibrasi\\Noise Floor};
-\node[box, right=of cal] (nlp) {Parser NLP\\Right-to-Left\\+ Levenshtein $\le 1$};
-\node[box, right=of nlp] (ttl) {Buffer Suara\\Sliding TTL\\2500 ms};
-
-% Sinkronisasi & Output
-\node[emph, right=0.8cm of stab, yshift=-0.95cm] (val) {Validator Rule 5\\\& Edge-Trigger\\(Strict / Pose-Only)};
-\node[box, right=0.7cm of val, yshift=1.05cm] (game) {Mesin Gim 2D\\60 FPS, LUT Rel,\\Partikel \& Audio};
-\node[box, right=0.7cm of val, yshift=-1.05cm] (ovl) {Canvas Overlay\\Kerangka 8 Sendi\\(Cermin Horizontal)};
-
-% Panah
-\draw[arr] (cam) -- (gate);
-\draw[arr] (gate) -- (mp);
-\draw[arr] (mp) -- (arm);
-\draw[arr] (arm) -- (stab);
-\draw[arr] (mic) -- (cal);
-\draw[arr] (cal) -- (nlp);
-\draw[arr] (nlp) -- (ttl);
-\draw[arr] (stab.east) -- ++(0.3,0) |- (val.north west);
-\draw[arr] (ttl.east) -- ++(0.3,0) |- (val.south west);
-\draw[arr] (val.east) -- ++(0.25,0) |- (game.west);
-\draw[arr] (mp.north) -- ++(0,0.7) -| ([xshift=0.45cm]ovl.east) -- (ovl.east);
-\draw[arr] (val.east) -- ++(0.25,0) |- (ovl.west);
-\end{tikzpicture}%
-}
+\includegraphics[width=\textwidth]{Figure/Pipeline-Arsitektur.pdf}
 \caption{Rancangan \textit{pipeline} pemrosesan multimodal \textit{real-time} pada Semafor Express.}
 \label{fig:pipeline}
 \end{figure}
