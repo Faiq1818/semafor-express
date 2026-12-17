@@ -275,11 +275,11 @@ Pose + Suara (Rule 5) & \texttt{[Isi]} & \texttt{[Isi]} & \texttt{[Isi]} & \text
 \end{table}
 
 \subsection{Ketahanan terhadap Cahaya, Jarak, dan Multi-Orang}
-Pengujian ketahanan mengevaluasi perilaku \textit{pipeline} pada tiga skenario lingkungan utama sebagaimana dirangkum pada Tabel~\ref{tab:ketahanan}.
+Pengujian ketahanan mengevaluasi perilaku \textit{pipeline} pada empat dimensi lingkungan --- pencahayaan, objek latar, jarak kamera, dan kehadiran lebih dari satu orang --- sebagaimana dirangkum pada Tabel~\ref{tab:ketahanan}. Seluruh pengujian dilakukan menggunakan \textit{webcam} Logitech C270 HD sehingga hasil pada dimensi jarak bergantung pada \textit{field of view} lensa yang dipakai.
 
 \begin{table}[htbp]
 \centering
-\caption{Evaluasi ketahanan deteksi pose terhadap pencahayaan, jarak, dan lebih dari satu orang.}
+\caption{Evaluasi ketahanan deteksi pose terhadap pencahayaan, objek latar, jarak, dan lebih dari satu orang (perangkat uji: \textit{webcam} Logitech C270 HD).}
 \label{tab:ketahanan}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{} >{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}p{5.8cm} @{}}
@@ -287,16 +287,17 @@ Pengujian ketahanan mengevaluasi perilaku \textit{pipeline} pada tiga skenario l
 \textbf{Dimensi Uji} & \textbf{Skenario} & \textbf{Hasil Pengamatan / Akurasi} & \textbf{Analisis Implementasi} \\
 \midrule
 \textbf{Pencahayaan}
-  & Terang / merata & \texttt{[Isi akurasi / pengamatan]} & Kontras tubuh tinggi; visibilitas sendi stabil di atas ambang $0{,}5$. \\
-  & Redup (kurang cahaya) & \texttt{[Isi akurasi / pengamatan]} & \textit{Noise} kamera menurunkan visibilitas pergelangan ($<0{,}5 \to \texttt{undetected}$); \textit{stabilizer} 4 frame meredam kedipan palsu. \\
-  & \textit{Backlight} kuat & \texttt{[Isi akurasi / pengamatan]} & Siluet dapat mengaburkan siku/bahu sehingga lengan terjebak di status \texttt{neutral}. \\
+  & Terang hingga redup & Deteksi pose stabil; tidak ada perintah yang gagal karena intensitas cahaya. & Visibilitas sendi umumnya bertahan di atas ambang $0{,}5$; kegagalan klasifikasi tidak teratribusi pada kondisi pencahayaan. \\
+\midrule
+\textbf{Objek Latar}
+  & Objek berpola menyerupai lengan yang menyatu dengan tubuh (leher gitar tergantung di dinding latar) & \texttt{PoseLandmarker} terkadang terkecoh; leher gitar sesekali terbaca sebagai lengan. & Kontur objek di latar yang tampak satu dengan siluet pengguna dapat salah deteksi oleh segmentasi tubuh model; intensitas kekeliruan bergantung pencahayaan. \\
 \midrule
 \textbf{Jarak Kamera}
-  & Dekat ($\approx 0{,}5$--$0{,}8$ m) & \texttt{[Isi akurasi / pengamatan]} & Pergelangan saat pose \texttt{STOP} atau \texttt{GO} berisiko terpotong batas frame; $S$ terbatasi batas atas $0{,}50$. \\
-  & Sedang ($\approx 1{,}0$--$1{,}8$ m) & \texttt{[Isi akurasi / pengamatan]} & Kondisi optimal: seluruh tubuh bagian atas terlihat, normalisasi skala bahu $S$ akurat. \\
-  & Jauh ($> 2{,}2$ m) & \texttt{[Isi akurasi / pengamatan]} & Lebar bahu mendekati batas bawah $S = 0{,}12$; resolusi piksel sendi mengecil dan rentan goyang. \\
+  & Dekat ($\approx 0{,}5$--$0{,}8$ m) & Belok kiri/kanan dan \texttt{GO} tetap dikenali; \texttt{STOP} sulit ditentukan. & Dengan \textit{field of view} sempit C270 HD, frame nyaris hanya memuat wajah dan bahu; pergelangan tidak tampak sehingga kondisi kedua tangan turun tidak dapat diverifikasi. Ambang jarak ini bergantung pada lensa yang dipakai. \\
+  & Sedang ($\approx 1{,}0$--$1{,}8$ m) & Seluruh perintah dikenali dengan mudah. & Kondisi optimal: tubuh bagian atas utuh dalam frame dan normalisasi skala bahu $S$ akurat. \\
+  & Jauh ($> 2{,}2$ m) & Seluruh perintah dikenali. & Resolusi piksel sendi mengecil, namun belum mengganggu pengenalan pada lensa uji; lebar bahu masih di atas batas bawah $S = 0{,}12$. \\
 \midrule
-\textbf{Lebih dari Satu Orang} & 2+ orang dalam frame & \texttt{[Isi perilaku sistem]} & Model dikonfigurasi \texttt{numPoses: 1} sehingga hanya melacak satu pose paling dominan (\texttt{landmarks[0]}); perpindahan fokus dapat terjadi jika orang lain lebih dekat ke kamera. \\
+\textbf{Lebih dari Satu Orang} & 2+ orang dalam frame & \textit{Belum diuji.} & Model dikonfigurasi \texttt{numPoses: 1} sehingga dirancang hanya melacak satu pose paling dominan (\texttt{landmarks[0]}); perpindahan fokus diperkirakan dapat terjadi jika orang lain lebih dekat ke kamera. \\
 \bottomrule
 \end{tabular}%
 }
