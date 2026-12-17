@@ -70,8 +70,8 @@
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%% Data Diri %%%%%%%%%%%%%%%%%%%%%%%%
-\newcommand{\stuid}{[NIM Anggota 1 / Kelompok]}
-\newcommand{\student}{\textbf{[Nama Kelompok / Anggota] (\stuid{})}}
+\newcommand{\stuid}{123140139, 123140107, 123140163}
+\newcommand{\student}{\textbf{Semafor Express (\stuid{})}}
 \newcommand{\course}{\textbf{Sistem Teknologi Multimedia (IF)}}
 \newcommand{\assignment}{\textbf{Tugas Besar: Filter Interaktif}}
 
@@ -112,7 +112,7 @@ Mata Kuliah: \course \hfill Tanggal: \today\\
 
 \begin{center}
     {\LARGE \textbf{Semafor Express: Game Kontrol Rel Kereta Interaktif Multimodal Berbasis Deteksi Pose dan Pengenalan Suara}}\\[0.2cm]
-    \small URL Aplikasi: \texttt{http://semaforx.kerapu.net/} \quad|\quad Video Demo: \texttt{[https://url-video-demo]}
+    \footnotesize URL Aplikasi: \url{http://semaforx.kerapu.net/} \quad|\quad Video Demo: \url{https://youtu.be/xDM_XJpLF_s?si=WwSWngrExGaBpK2f}
 \end{center}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% BODY DOCUMENT %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -219,7 +219,7 @@ Secara arsitektural, pemisahan laju \textit{render loop} game (60 FPS) dari laju
 
 \begin{table}[htbp]
 \centering
-\caption{Hasil evaluasi FPS dan latensi pada perangkat uji (\texttt{[Isi spesifikasi CPU/GPU/Browser]}).}
+\caption{Hasil evaluasi FPS dan latensi pada perangkat uji (Intel Core i5-1235U, Intel Iris Xe, Google Chrome 159.0.8154.107).}
 \label{tab:fps}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lcccc@{}}
@@ -259,7 +259,7 @@ Pengujian ketahanan mengevaluasi perilaku \textit{pipeline} pada empat dimensi l
   & Sedang ($\approx 1{,}0$--$1{,}8$ m) & Seluruh perintah dikenali dengan mudah. & Kondisi optimal: tubuh bagian atas utuh dalam frame dan normalisasi skala bahu $S$ akurat. \\
   & Jauh ($> 2{,}2$ m) & Seluruh perintah dikenali. & Resolusi pixel sendi mengecil, namun belum mengganggu pengenalan pada lensa uji; lebar bahu masih di atas batas bawah $S = 0{,}12$. \\
 \midrule
-\textbf{Lebih dari Satu Orang} & 2+ orang dalam frame & \textit{Belum diuji.} & Model dikonfigurasi \texttt{numPoses: 1} sehingga dirancang hanya melacak satu pose paling dominan (\texttt{landmarks[0]}); perpindahan fokus diperkirakan dapat terjadi jika orang lain lebih dekat ke kamera. \\
+\textbf{Lebih dari Satu Orang} & 2+ orang dalam frame & Berhasil menjaga fokus ke pose dari 1 orang saja dengan baik & Model dikonfigurasi \texttt{numPoses: 1} sehingga dirancang hanya melacak satu pose paling dominan (\texttt{landmarks[0]}); perpindahan fokus dapat terjadi jika orang lain lebih dekat ke kamera, atau jika pose sebelumnya tidak begitu baik sehingga rawan drift/noise. \\
 \bottomrule
 \end{tabular}%
 }
