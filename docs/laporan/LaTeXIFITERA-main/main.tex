@@ -207,9 +207,9 @@ Untuk mempertahankan ketajaman estetika \textit{pixel-art} tanpa buram pada berb
 Seluruh efek suara (wesel, rem uap, peluit berangkat, bel perlintasan, skor kombo, \textit{close call}, dan tabrakan) disintesis secara prosedural dengan Web Audio API menggunakan oscillator, filter \textit{bandpass}, dan kontrol \textit{gain} tanpa file audio eksternal, sehingga ukuran bundel ringan dan latensi bunyi minimal.
 
 \section{Deploy dan Aspek Privasi}
-Game dikompilasi menjadi bundel statis SPA (\textit{Single-Page Application}) melalui \texttt{vite build} dan disajikan pada layanan hosting statis ber-HTTPS (seperti Vercel, Netlify, Cloudflare Pages, atau GitHub Pages). Protokol \textbf{HTTPS} (atau \texttt{localhost} saat pengembangan lokal) wajib dipenuhi karena browser membatasi akses kamera (\texttt{getUserMedia}) dan Web Speech API hanya pada \textit{secure context}. File WASM MediaPipe serta bobot model \textit{pose landmarker lite} dimuat langsung oleh browser dari CDN ketika pengguna mengaktifkan kamera.
+Aplikasi dikompilasi menjadi aset statis SPA (\textit{Single-Page Application}) melalui \texttt{vite build} ke direktori \texttt{dist/} dan di-\textit{deploy} ke \textbf{Cloudflare Workers} menggunakan \texttt{wrangler deploy} (konfigurasi \texttt{wrangler.jsonc} dengan \texttt{not\_found\_handling} bernilai \texttt{single-page-application}). Aplikasi tidak memiliki \textit{backend} maupun basis data; runtime WASM MediaPipe (\texttt{@mediapipe/tasks-vision}) dan model \texttt{pose\_landmarker\_lite} dimuat langsung oleh browser dari CDN (jsDelivr dan Google Cloud Storage) saat mode kamera diaktifkan.
 
-\textbf{Kebijakan Privasi}: Game tidak menyimpan, merekam ke server, maupun mengunggah aliran video atau citra kamera pengguna ke server mana pun. Seluruh inferensi deteksi pose berjalan 100\% secara lokal di perangkat pengguna melalui WebAssembly/WebGL. Untuk fitur perintah suara, apabila browser mendukung pemrosesan \textit{on-device} (\texttt{processLocally}), pengenalan ucapan juga diproses secara lokal; apabila tidak tersedia, Web Speech API standar meneruskan aliran audio ke layanan \textit{speech-to-text} bawaan vendor browser hanya setelah pengguna memberikan izin mikrofon secara eksplisit. Profil kalibrasi suara (alias kata dan nilai \textit{noise floor}) hanya disimpan secara lokal pada \texttt{localStorage} browser dan dapat dihapus kapan saja melalui tombol \textit{Reset}.
+\textbf{Aspek Privasi}: Aliran video kamera diproses langsung di browser melalui WebAssembly/WebGL tanpa dikirim atau disimpan ke server. Untuk perintah suara, browser yang mendukung \texttt{processLocally} memproses ucapan secara \textit{on-device}; jika tidak didukung, Web Speech API meneruskan audio ke layanan pengenalan ucapan bawaan browser. Data kalibrasi suara (alias kata dan \textit{noise floor}) hanya disimpan di \texttt{localStorage} browser dan dapat dihapus melalui tombol \textit{Reset}.
 
 \section{Evaluasi Kinerja dan Ketahanan}
 Evaluasi dilakukan terhadap dua aspek utama: kinerja waktu nyata (FPS dan latensi) serta ketahanan sistem terhadap variasi kondisi lingkungan (pencahayaan, jarak pengguna, dan kehadiran lebih dari satu orang).
@@ -278,9 +278,11 @@ Pelaksanaan pengembangan game, pengujian, pembuatan video demo, serta penyusunan
 \toprule
 \textbf{Nama Anggota} & \textbf{NIM} & \textbf{ID GitHub} & \textbf{Pembagian Tugas} \\
 \midrule
-\texttt{Faiq Ghozy Erlangga} & \texttt{123140139} & \texttt{@Faiq1818} & \texttt{[Misal: Pipeline Pose MediaPipe, Evaluasi Lengan \& Stabilizer]} \\
-\texttt{Varasina Farmadani} & \texttt{123140107} & \texttt{@sinavarasina} & \texttt{[Misal: Modul Suara Web Speech, NLP Fuzzy \& Kalibrasi]} \\
-\texttt{I Gede Krisna Yoga Saputra} & \texttt{123140163} & \texttt{@orde2201} & \texttt{[Misal: Mesin Gim 2D, Renderer Pixel-Art, Audio FX \& UI]} \\
+Faiq Ghozy Erlangga & \texttt{123140139} & \texttt{@Faiq1818} & Inisialisasi proyek, mesin game 2D (\textit{renderer pixel-art}, sprite, audio FX, UI), kalibrasi \& suara \textit{on-device}, fitur \textit{benchmark} FPS/latensi, dan \textit{deploy} Cloudflare Workers. \\
+\addlinespace[3pt]
+Varasina Farmadani & \texttt{123140107} & \texttt{@sinavarasina} & Pipeline pose MediaPipe (stabilizer, overlay kamera, \textit{Rule 5}), i18n (ID/EN), kalibrasi \& suara \textit{on-device}, panel kontrol, diagram arsitektur, dan uji ketahanan. \\
+\addlinespace[3pt]
+I Gede Krisna Yoga Saputra & \texttt{123140163} & \texttt{@orde2201} & Modul suara Web Speech API (parser transkrip, meteran mikrofon, kontrol eksklusif), diagram awal, penyusunan laporan LaTeX, dan pengujian \textit{benchmark}. \\
 \bottomrule
 \end{tabular}%
 }
