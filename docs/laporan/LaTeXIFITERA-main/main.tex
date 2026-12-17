@@ -226,10 +226,10 @@ Secara arsitektural, pemisahan laju \textit{render loop} game (60 FPS) dari laju
 \toprule
 \textbf{Mode Operasi} & \textbf{FPS Arena (Avg / Min)} & \textbf{Inferensi Pose (ms)} & \textbf{Latensi Suara (ms)} & \textbf{Latensi Total (ms)} \\
 \midrule
-Keyboard Saja & \texttt{[Isi]} & --- & --- & \texttt{[Isi]} \\
-Pose Saja (GPU/CPU) & \texttt{[Isi]} & \texttt{[Isi]} & --- & \texttt{[Isi]} \\
-Keyboard + Suara & \texttt{[Isi]} & --- & \texttt{[Isi]} & \texttt{[Isi]} \\
-Pose + Suara (Rule 5) & \texttt{[Isi]} & \texttt{[Isi]} & \texttt{[Isi]} & \texttt{[Isi]} \\
+Keyboard Saja & \texttt{60.0 / 58.2} & --- & --- & \texttt{8.9} \\
+Pose Saja (GPU/CPU) & \texttt{58.1 / 53.1} & \texttt{20.4} & --- & \texttt{250.7} \\
+Keyboard + Suara & \texttt{60.0 / 58.3} & --- & \texttt{947.3} & \texttt{384.1} \\
+Pose + Suara (Rule 5) & \texttt{58.7 / 53.0} & \texttt{16.9} & \texttt{1585.9} & \texttt{365.0} \\
 \bottomrule
 \end{tabular}%
 }
@@ -278,15 +278,13 @@ Pelaksanaan pengembangan game, pengujian, pembuatan video demo, serta penyusunan
 \toprule
 \textbf{Nama Anggota} & \textbf{NIM} & \textbf{ID GitHub} & \textbf{Pembagian Tugas} \\
 \midrule
-\texttt{[Nama Anggota 1]} & \texttt{[NIM 1]} & \texttt{[@github1]} & \texttt{[Misal: Pipeline Pose MediaPipe, Evaluasi Lengan \& Stabilizer]} \\
-\texttt{[Nama Anggota 2]} & \texttt{[NIM 2]} & \texttt{[@github2]} & \texttt{[Misal: Modul Suara Web Speech, NLP Fuzzy \& Kalibrasi]} \\
-\texttt{[Nama Anggota 3]} & \texttt{[NIM 3]} & \texttt{[@github3]} & \texttt{[Misal: Game Engine 2D, Renderer Pixel-Art, Audio FX \& UI]} \\
-\texttt{[Nama Anggota 4]} & \texttt{[NIM 4]} & \texttt{[@github4]} & \texttt{[Misal: Integrasi Rule 5, Deploy, Evaluasi \& Video Demo]} \\
+\texttt{Faiq Ghozy Erlangga} & \texttt{123140139} & \texttt{@Faiq1818} & \texttt{[Misal: Pipeline Pose MediaPipe, Evaluasi Lengan \& Stabilizer]} \\
+\texttt{Varasina Farmadani} & \texttt{123140107} & \texttt{@sinavarasina} & \texttt{[Misal: Modul Suara Web Speech, NLP Fuzzy \& Kalibrasi]} \\
+\texttt{I Gede Krisna Yoga Saputra} & \texttt{123140163} & \texttt{@orde2201} & \texttt{[Misal: Mesin Gim 2D, Renderer Pixel-Art, Audio FX \& UI]} \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
-\FloatBarrier
 
 \section{Kesimpulan}
 Semafor Express berhasil mengimplementasikan game interaktif multimodal berbasis web yang memadukan deteksi pose tubuh berbasis MediaPipe (\textit{pose landmarker lite}), pengenalan suara dwibahasa (Web Speech API dengan pencocokan fonetik/Levenshtein dan kalibrasi \textit{noise floor}), serta simulasi pengaturan rel kereta 2D bergaya \textit{pixel-art} pada 60 FPS. Penerapan normalisasi skala bahu, \textit{temporal stabilizer} 4 frame, jendela sinkronisasi suara 2500 ms, validator \textit{Rule 5}, dan \textit{edge-trigger} secara efektif mengurangi kesalahan pemicuan tanpa mengorbankan responsivitas, sementara seluruh pemrosesan video tetap dijaga secara lokal di sisi klien demi privasi pengguna.
