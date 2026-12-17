@@ -111,68 +111,29 @@ Mata Kuliah: \course \hfill Tanggal: \today\\
 }
 
 \begin{center}
-    {\LARGE \textbf{Semafor Express: Aplikasi Kontrol Rel Kereta Interaktif Multimodal Berbasis Deteksi Pose dan Pengenalan Suara}}\\[0.2cm]
-    \small URL Aplikasi: \texttt{[https://url-aplikasi-anda]} \quad|\quad Video Demo: \texttt{[https://url-video-demo]}
+    {\LARGE \textbf{Semafor Express: Game Kontrol Rel Kereta Interaktif Multimodal Berbasis Deteksi Pose dan Pengenalan Suara}}\\[0.2cm]
+    \small URL Aplikasi: \texttt{http://semaforx.kerapu.net/} \quad|\quad Video Demo: \texttt{[https://url-video-demo]}
 \end{center}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% BODY DOCUMENT %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \section{Ide dan Konsep Aplikasi}
-\textbf{Semafor Express} adalah aplikasi web interaktif bergaya \textit{pixel-art} 2D yang menggabungkan filter visual kamera (\textit{overlay} kerangka tubuh) dengan kendali gim pengaturan lalu lintas rel kereta secara \textit{real-time}. Pengguna berperan sebagai petugas sinyal semafor yang harus mengarahkan kereta biru ke Stasiun Biru (kiri), kereta kuning ke Stasiun Kuning (kanan), serta menahan laju kereta sebelum perlintasan saat kereta merah melintas secara horizontal.
+\textbf{Semafor Express} adalah game web interaktif bergaya \textit{pixel-art} 2D yang menggabungkan filter visual kamera (\textit{overlay} kerangka tubuh) dengan kendali game pengaturan lalu lintas rel kereta secara \textit{real-time}. Pengguna berperan sebagai petugas sinyal semafor yang harus mengarahkan kereta biru ke Stasiun Biru (kiri), kereta kuning ke Stasiun Kuning (kanan), serta menahan laju kereta sebelum perlintasan saat kereta merah melintas secara horizontal.
 
 Keunikan utama implementasi ini terletak pada mekanisme \textbf{kendali multimodal tersinkronisasi (\textit{Rule 5})}: pengguna dapat mengombinasikan sumber gestur tubuh berbasis kamera (\texttt{Pose}) atau papan ketik (\texttt{Keyboard}) yang saling eksklusif dengan pemicu suara (\texttt{Voice}) yang dapat diaktifkan secara independen dalam bahasa Indonesia (\texttt{id-ID}) maupun Inggris (\texttt{en-US}). Saat mode suara aktif, perintah hanya dieksekusi apabila gestur pose dan kata kunci ucapan cocok dalam jendela waktu sinkronisasi, sehingga menekan pemicuan tidak sengaja (\textit{false trigger}) sekaligus melatih koordinasi gerak--suara.
 
 \section{Rancangan Sistem dan Pipeline}
-Seluruh pemrosesan visi komputer, pengenalan suara, dan perenderan arena berjalan di sisi klien (\textit{client-side}) pada peramban menggunakan React, TypeScript, HTML5 Canvas 2D, MediaPipe Tasks Vision \cite{GoogleMediaPipe2024-pose}, Web Speech API \cite{MDN2025-webspeech}, dan Web Audio API \cite{MDN2025-webaudio}. Arsitektur memisahkan domain logika murni (evaluasi lengan, klasifikasi pose, stabilizer, parser transkrip, validator perintah) dari adaptor peramban agar deterministik dan mudah diuji. Alur \textit{pipeline} pemrosesan \textit{real-time} ditunjukkan pada Gambar~\ref{fig:pipeline}.
+Seluruh pemrosesan visi komputer, pengenalan suara, dan rendering arena berjalan di sisi klien (\textit{client-side}) pada browser menggunakan React, TypeScript, HTML5 Canvas 2D, MediaPipe Tasks Vision \cite{GoogleMediaPipe2024-pose}, Web Speech API \cite{MDN2025-webspeech}, dan Web Audio API \cite{MDN2025-webaudio}. Arsitektur memisahkan domain logika murni (evaluasi lengan, klasifikasi pose, stabilizer, parser transkrip, validator perintah) dari adaptor browser agar deterministik dan mudah diuji. Alur \textit{pipeline} pemrosesan \textit{real-time} ditunjukkan pada Gambar~\ref{fig:pipeline}.
 
 \begin{figure}[htbp]
 \centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[
-    node distance=0.55cm and 0.65cm,
-    box/.style={rectangle, draw=black, thick, rounded corners=2pt, align=center, font=\footnotesize, minimum height=1.05cm, inner sep=5pt, fill=white},
-    emph/.style={box, line width=1.1pt, fill=gray!10},
-    arr/.style={-{Stealth[length=2.4mm]}, thick}
-]
-% Jalur Pose
-\node[box] (cam) {Webcam\\640$\times$480\\(\texttt{getUserMedia})};
-\node[box, right=of cam] (gate) {Frame Gate\\rAF $\rightarrow$ 15 FPS\\($\Delta t \ge 66{,}7$ ms)};
-\node[emph, right=of gate] (mp) {MediaPipe\\Pose Landmarker\\(Lite, GPU$\to$CPU)};
-\node[box, right=of mp] (arm) {Evaluasi Lengan\\Skala Bahu $S$\\\& Klasifikasi};
-\node[box, right=of arm] (stab) {Stabilizer\\Confirm: 4 frame\\Clear: 2 frame};
-
-% Jalur Suara
-\node[box, below=0.9cm of cam] (mic) {Mikrofon\\Web Speech API\\(\texttt{id-ID}/\texttt{en-US})};
-\node[box, right=of mic] (cal) {Meter RMS\\\& Kalibrasi\\Noise Floor};
-\node[box, right=of cal] (nlp) {Parser NLP\\Right-to-Left\\+ Levenshtein $\le 1$};
-\node[box, right=of nlp] (ttl) {Buffer Suara\\Sliding TTL\\2500 ms};
-
-% Sinkronisasi & Output
-\node[emph, right=0.8cm of stab, yshift=-0.95cm] (val) {Validator Rule 5\\\& Edge-Trigger\\(Strict / Pose-Only)};
-\node[box, right=0.7cm of val, yshift=1.05cm] (game) {Mesin Gim 2D\\60 FPS, LUT Rel,\\Partikel \& Audio};
-\node[box, right=0.7cm of val, yshift=-1.05cm] (ovl) {Canvas Overlay\\Kerangka 8 Sendi\\(Cermin Horizontal)};
-
-% Panah
-\draw[arr] (cam) -- (gate);
-\draw[arr] (gate) -- (mp);
-\draw[arr] (mp) -- (arm);
-\draw[arr] (arm) -- (stab);
-\draw[arr] (mic) -- (cal);
-\draw[arr] (cal) -- (nlp);
-\draw[arr] (nlp) -- (ttl);
-\draw[arr] (stab.east) -- ++(0.3,0) |- (val.north west);
-\draw[arr] (ttl.east) -- ++(0.3,0) |- (val.south west);
-\draw[arr] (val.east) -- ++(0.25,0) |- (game.west);
-\draw[arr] (mp.north) -- ++(0,0.7) -| ([xshift=0.45cm]ovl.east) -- (ovl.east);
-\draw[arr] (val.east) -- ++(0.25,0) |- (ovl.west);
-\end{tikzpicture}%
-}
+\includegraphics[width=\textwidth]{Figure/Pipeline-Arsitektur.pdf}
 \caption{Rancangan \textit{pipeline} pemrosesan multimodal \textit{real-time} pada Semafor Express.}
 \label{fig:pipeline}
 \end{figure}
 
 \subsection{Jalur Deteksi Pose dan Stabilisasi Temporal}
-Umpan kamera diambil pada resolusi ideal $640\times 480$ piksel (\texttt{facingMode: 'user'}). Meskipun \textit{render loop} gim berjalan pada \texttt{requestAnimationFrame} ($\approx 60$ FPS), inferensi MediaPipe dibatasi pada target \textbf{15 FPS} ($\Delta t \ge 66{,}7$ ms) dan hanya dijalankan bila \texttt{video.currentTime} berubah. Pembatasan ini menjaga beban CPU/GPU tetap rendah agar animasi 60 FPS tidak tersendat.
+Umpan kamera diambil pada resolusi ideal $640\times 480$ pixel (\texttt{facingMode: 'user'}). Meskipun \textit{render loop} game berjalan pada \texttt{requestAnimationFrame} ($\approx 60$ FPS), inferensi MediaPipe dibatasi pada target \textbf{15 FPS} ($\Delta t \ge 66{,}7$ ms) dan hanya dijalankan bila \texttt{video.currentTime} berubah. Pembatasan ini menjaga beban CPU/GPU tetap rendah agar animasi 60 FPS tidak tersendat.
 
 Deteksi menggunakan model ringan \texttt{pose\_landmarker\_lite} (float16, \texttt{runningMode: 'VIDEO'}, \texttt{numPoses: 1}, tanpa \textit{segmentation mask}) \cite{Bazarevsky2020-blazepose}. Sistem memprioritaskan akselerasi \texttt{GPU} (WebGL) dan otomatis beralih ke \texttt{CPU} jika inisialisasi GPU gagal, serta menjamin \textit{timestamp} monotonik meningkat ($t_{\text{safe}} = \max(t, t_{\text{prev}} + 1)$).
 
@@ -190,7 +151,7 @@ dengan nilai cadangan $S = 0{,}22$ apabila visibilitas bahu di bawah $0{,}5$. Ka
 Sudut lengan juga dihitung melalui $\theta = \mathrm{round}(\mathrm{atan2}(y_s - y_w, x_s - x_w)\cdot 180/\pi)$ untuk orientasi avatar. Keluaran klasifikasi mentah dilewatkan ke \textit{temporal stabilizer} dengan \texttt{confirmFrames = 4} ($\approx 267$ ms pada 15 FPS) untuk mengunci gestur baru dan \texttt{clearFrames = 2} ($\approx 133$ ms) untuk melepas gestur. Mekanisme ini meredam \textit{jitter} satu frame sekaligus menghasilkan nilai progres tahan (\texttt{holdProgress} $\in [0,1]$).
 
 \subsection{Jalur Pengenalan Suara, NLP Ringan, dan Kalibrasi}
-Modul suara memanfaatkan Web Speech API dalam mode \textit{short-utterance} (\texttt{continuous: false}, \texttt{interimResults: true}, \texttt{maxAlternatives: 5}) dengan \textit{auto-restart} berjeda eksponensial ($60 \cdot 2^{k}$ ms, maks. $1200$ ms). Mode \textit{short-utterance} dipilih karena peramban berbasis Chromium mengirimkan hasil transkrip perintah satu kata jauh lebih cepat dibanding mode kontinu. Jika peramban mendukung pemrosesan lokal (\texttt{SpeechRecognition.available()}), sistem mengaktifkan \texttt{processLocally = true} dan menyediakan tombol unduh paket bahasa lokal.
+Modul suara memanfaatkan Web Speech API dalam mode \textit{short-utterance} (\texttt{continuous: false}, \texttt{interimResults: true}, \texttt{maxAlternatives: 5}) dengan \textit{auto-restart} berjeda eksponensial ($60 \cdot 2^{k}$ ms, maks. $1200$ ms). Mode \textit{short-utterance} dipilih karena browser berbasis Chromium mengirimkan hasil transkrip perintah satu kata jauh lebih cepat dibanding mode kontinu. Jika browser mendukung pemrosesan lokal (\texttt{SpeechRecognition.available()}), sistem mengaktifkan \texttt{processLocally = true} dan menyediakan tombol unduh paket bahasa lokal.
 
 Transkrip dari hingga 5 alternatif dipindai dari kanan ke kiri (\textit{right-to-left}) agar koreksi ucapan terakhir langsung diprioritaskan. Pencocokan token berjalan bertingkat: (1) kata kanonik eksak, (2) alias kustom hasil kalibrasi dan leksikon fonetik bawaan (misalnya \textit{``kirim''} $\to$ \texttt{kiri}, \textit{``setop''}/\textit{``stob''} $\to$ \texttt{stop}, \textit{``lift''} $\to$ \texttt{left}), serta (3) \textit{fuzzy matching} menggunakan jarak edit Levenshtein $\le 1$ \cite{Levenshtein1966-binary} khusus kata dengan panjang $\ge 3$ karakter agar kata pendek seperti \textit{``go''} tidak bertabrakan dengan \textit{``no''} atau \textit{``so''}.
 
@@ -202,7 +163,7 @@ Untuk menghadapi variasi mikrofon dan kebisingan ruangan, tersedia kalibrasi 2 t
 Tahap pertama mengukur \textit{noise floor} diam selama 1200 ms (menandai \texttt{too\_noisy} jika $> 0{,}30$ dan \texttt{too\_quiet} jika puncak ucapan $< 0{,}04$); tahap kedua merekam variasi pelafalan pengguna untuk empat kata kunci sebagai \texttt{customAliases} yang disimpan di \texttt{localStorage} per bahasa.
 
 \subsection{Sinkronisasi Multimodal dan Edge-Trigger}
-Pembacaan suara valid dipertahankan dalam jendela geser (\textit{sliding TTL}) selama \textbf{2500 ms} berdasarkan jam monotonik \texttt{performance.now()}. Pada mode \texttt{strict} (\textit{Rule 5}), validator hanya mengembalikan status \texttt{accepted} jika gestur stabil dan kata kunci suara tersedia serta cocok. Selanjutnya, lapisan \textit{edge-trigger} membandingkan aksi terpilih dengan \texttt{lastDispatchedAction} sehingga perintah hanya dikirim sekali ke mesin gim pada saat transisi, mencegah pengulangan perintah saat pose ditahan.
+Pembacaan suara valid dipertahankan dalam jendela geser (\textit{sliding TTL}) selama \textbf{2500 ms} berdasarkan jam monotonik \texttt{performance.now()}. Pada mode \texttt{strict} (\textit{Rule 5}), validator hanya mengembalikan status \texttt{accepted} jika gestur stabil dan kata kunci suara tersedia serta cocok. Selanjutnya, lapisan \textit{edge-trigger} membandingkan aksi terpilih dengan \texttt{lastDispatchedAction} sehingga perintah hanya dikirim sekali ke game engine pada saat transisi, mencegah pengulangan perintah saat pose ditahan.
 
 \section{Implementasi Tiap Efek dan Pemicunya}
 Sistem memetakan empat perintah utama semafor serta beberapa efek reaktif visual--audio di kanvas kamera dan arena 2D. Ringkasan pemetaan efek terhadap pemicunya disajikan pada Tabel~\ref{tab:efek}.
@@ -235,26 +196,26 @@ Reaksi Arena (\textit{Close Call} \& Tabrakan) & Jarak antar kereta ($<138$ px /
 \subsection{Implementasi Overlay Kamera dan Avatar Semafor}
 Overlay kerangka pada panel kamera digambar langsung di atas elemen \texttt{<video>} menggunakan kanvas 2D yang disinkronkan ukurannya dengan dimensi asli video. Titik sendi yang digambar meliputi bahu, siku, pergelangan tangan, dan pinggul (indeks 11--16, 23--24) dengan ambang visibilitas $\ge 0{,}4$. Warna segmen lengan mencerminkan status elevasi (\texttt{raised}: hijau, \texttt{lowered}: biru, \texttt{neutral}: kuning) dan langsung berubah mengikuti warna perintah saat validasi diterima, atau merah saat terjadi \texttt{mismatch} gestur--suara.
 
-Di tengah arena permainan, avatar petugas semafor berdiri di atas plaza oktagonal dengan cincin progres melingkar (\texttt{holdProgress}) yang terisi secara \textit{real-time} selama 4 frame konfirmasi. Sprite petugas menggunakan tiga aset PNG piksel transparan untuk pose kedua tangan naik, satu tangan naik, dan kedua tangan turun; khusus pose belok kanan memanfaatkan transformasi cermin horizontal \texttt{ctx.scale(-1, 1)} agar hemat aset.
+Di tengah arena permainan, avatar petugas semafor berdiri di atas plaza oktagonal dengan cincin progres melingkar (\texttt{holdProgress}) yang terisi secara \textit{real-time} selama 4 frame konfirmasi. Sprite petugas menggunakan tiga aset PNG pixel transparan untuk pose kedua tangan naik, satu tangan naik, dan kedua tangan turun; khusus pose belok kanan memanfaatkan transformasi cermin horizontal \texttt{ctx.scale(-1, 1)} agar hemat aset.
 
 \subsection{Renderer Pixel-Art Dua Tahap dan Sintesis Audio Prosedural}
-Untuk mempertahankan ketajaman estetika \textit{pixel-art} tanpa buram pada berbagai resolusi layar, perenderan arena menggunakan arsitektur dua tahap (\textit{two-pass renderer}):
+Untuk mempertahankan ketajaman estetika \textit{pixel-art} tanpa buram pada berbagai resolusi layar, rendering arena menggunakan arsitektur dua tahap (\textit{two-pass renderer}):
 \begin{enumerate}
-    \item \textbf{Pass 1 (Buffer Virtual $600\times 380$)}: Dunia logis $1200\times 760$ dirender ke \textit{offscreen canvas} berskala $1/2$ (grid 2 piksel) dengan \texttt{imageSmoothingEnabled = false}. Jalur rel lurus dan bercabang dibangun dari kurva Bézier kubik yang diprasampel ke \textit{arc-length Lookup Table} (LUT) sehingga kecepatan gerak gerbong kereta konstan pada tikungan.
-    \item \textbf{Pass 2 (Blit \& Tipografi Tajam)}: Buffer virtual disalin secara \textit{nearest-neighbor} ke kanvas utama sesuai rasio aspek layar, ditambah efek getaran (\textit{screen shake} tersnap ke grid 2 px), sprite petugas semafor, indikator telegraf kereta datang, dan tipografi piksel (\textit{Press Start 2P} dan \textit{Silkscreen}).
+    \item \textbf{Pass 1 (Buffer Virtual $600\times 380$)}: Dunia logis $1200\times 760$ dirender ke \textit{offscreen canvas} berskala $1/2$ (grid 2 pixel) dengan \texttt{imageSmoothingEnabled = false}. Jalur rel lurus dan bercabang dibangun dari kurva Bézier kubik yang diprasampel ke \textit{arc-length Lookup Table} (LUT) sehingga kecepatan gerak gerbong kereta konstan pada tikungan.
+    \item \textbf{Pass 2 (Blit \& Tipografi Tajam)}: Buffer virtual disalin secara \textit{nearest-neighbor} ke kanvas utama sesuai rasio aspek layar, ditambah efek getaran (\textit{screen shake} tersnap ke grid 2 px), sprite petugas semafor, indikator telegraf kereta datang, dan tipografi pixel (\textit{Press Start 2P} dan \textit{Silkscreen}).
 \end{enumerate}
-Seluruh efek suara (wesel, rem uap, peluit berangkat, bel perlintasan, skor kombo, \textit{close call}, dan tabrakan) disintesis secara prosedural dengan Web Audio API menggunakan osilator, filter \textit{bandpass}, dan kontrol \textit{gain} tanpa berkas audio eksternal, sehingga ukuran bundel ringan dan latensi bunyi minimal.
+Seluruh efek suara (wesel, rem uap, peluit berangkat, bel perlintasan, skor kombo, \textit{close call}, dan tabrakan) disintesis secara prosedural dengan Web Audio API menggunakan oscillator, filter \textit{bandpass}, dan kontrol \textit{gain} tanpa file audio eksternal, sehingga ukuran bundel ringan dan latensi bunyi minimal.
 
 \section{Deploy dan Aspek Privasi}
-Aplikasi dikompilasi menjadi bundel statis SPA (\textit{Single-Page Application}) melalui \texttt{vite build} dan disajikan pada layanan hosting statis ber-HTTPS (seperti Vercel, Netlify, Cloudflare Pages, atau GitHub Pages). Protokol \textbf{HTTPS} (atau \texttt{localhost} saat pengembangan lokal) wajib dipenuhi karena peramban membatasi akses kamera (\texttt{getUserMedia}) dan Web Speech API hanya pada \textit{secure context}. Berkas WASM MediaPipe serta bobot model \textit{pose landmarker lite} dimuat langsung oleh peramban dari CDN ketika pengguna mengaktifkan kamera.
+Game dikompilasi menjadi bundel statis SPA (\textit{Single-Page Application}) melalui \texttt{vite build} dan disajikan pada layanan hosting statis ber-HTTPS (seperti Vercel, Netlify, Cloudflare Pages, atau GitHub Pages). Protokol \textbf{HTTPS} (atau \texttt{localhost} saat pengembangan lokal) wajib dipenuhi karena browser membatasi akses kamera (\texttt{getUserMedia}) dan Web Speech API hanya pada \textit{secure context}. File WASM MediaPipe serta bobot model \textit{pose landmarker lite} dimuat langsung oleh browser dari CDN ketika pengguna mengaktifkan kamera.
 
-\textbf{Kebijakan Privasi}: Aplikasi tidak menyimpan, merekam ke server, maupun mengunggah aliran video atau citra kamera pengguna ke peladen mana pun. Seluruh inferensi deteksi pose berjalan 100\% secara lokal di perangkat pengguna melalui WebAssembly/WebGL. Untuk fitur perintah suara, apabila peramban mendukung pemrosesan \textit{on-device} (\texttt{processLocally}), pengenalan ucapan juga diproses secara lokal; apabila tidak tersedia, Web Speech API standar meneruskan aliran audio ke layanan \textit{speech-to-text} bawaan vendor peramban hanya setelah pengguna memberikan izin mikrofon secara eksplisit. Profil kalibrasi suara (alias kata dan nilai \textit{noise floor}) hanya disimpan secara lokal pada \texttt{localStorage} peramban dan dapat dihapus kapan saja melalui tombol \textit{Reset}.
+\textbf{Kebijakan Privasi}: Game tidak menyimpan, merekam ke server, maupun mengunggah aliran video atau citra kamera pengguna ke server mana pun. Seluruh inferensi deteksi pose berjalan 100\% secara lokal di perangkat pengguna melalui WebAssembly/WebGL. Untuk fitur perintah suara, apabila browser mendukung pemrosesan \textit{on-device} (\texttt{processLocally}), pengenalan ucapan juga diproses secara lokal; apabila tidak tersedia, Web Speech API standar meneruskan aliran audio ke layanan \textit{speech-to-text} bawaan vendor browser hanya setelah pengguna memberikan izin mikrofon secara eksplisit. Profil kalibrasi suara (alias kata dan nilai \textit{noise floor}) hanya disimpan secara lokal pada \texttt{localStorage} browser dan dapat dihapus kapan saja melalui tombol \textit{Reset}.
 
 \section{Evaluasi Kinerja dan Ketahanan}
 Evaluasi dilakukan terhadap dua aspek utama: kinerja waktu nyata (FPS dan latensi) serta ketahanan sistem terhadap variasi kondisi lingkungan (pencahayaan, jarak pengguna, dan kehadiran lebih dari satu orang).
 
 \subsection{FPS dan Latensi}
-Secara arsitektural, pemisahan laju \textit{render loop} gim (60 FPS) dari laju inferensi pose (dibatasi 15 FPS / interval $66{,}7$ ms) memastikan pengalaman visual tetap halus. Latensi deteksi gestur hingga terkonfirmasi secara teoretis terdiri atas waktu inferensi satu frame MediaPipe ($t_{\text{inf}}$, ditampilkan langsung di pojok panel kontrol) ditambah jeda stabilisasi 4 frame ($\approx 267$ ms pada 15 FPS). Sementara itu, latensi pengenalan suara ($t_{\text{voice}}$) diukur secara otomatis dari \textit{event} \texttt{onspeechstart} hingga \texttt{onresult}. Tabel~\ref{tab:fps} merangkum format hasil pengukuran empiris pada perangkat uji.
+Secara arsitektural, pemisahan laju \textit{render loop} game (60 FPS) dari laju inferensi pose (dibatasi 15 FPS / interval $66{,}7$ ms) memastikan pengalaman visual tetap halus. Latensi deteksi gestur hingga terkonfirmasi secara teoretis terdiri atas waktu inferensi satu frame MediaPipe ($t_{\text{inf}}$, ditampilkan langsung di pojok panel kontrol) ditambah jeda stabilisasi 4 frame ($\approx 267$ ms pada 15 FPS). Sementara itu, latensi pengenalan suara ($t_{\text{voice}}$) diukur secara otomatis dari \textit{event} \texttt{onspeechstart} hingga \texttt{onresult}. Tabel~\ref{tab:fps} merangkum format hasil pengukuran empiris pada perangkat uji.
 
 \begin{table}[htbp]
 \centering
@@ -274,12 +235,13 @@ Pose + Suara (Rule 5) & \texttt{[Isi]} & \texttt{[Isi]} & \texttt{[Isi]} & \text
 }
 \end{table}
 
+\clearpage
 \subsection{Ketahanan terhadap Cahaya, Jarak, dan Multi-Orang}
-Pengujian ketahanan mengevaluasi perilaku \textit{pipeline} pada tiga skenario lingkungan utama sebagaimana dirangkum pada Tabel~\ref{tab:ketahanan}.
+Pengujian ketahanan mengevaluasi perilaku \textit{pipeline} pada empat dimensi lingkungan --- pencahayaan, objek latar, jarak kamera, dan kehadiran lebih dari satu orang --- sebagaimana dirangkum pada Tabel~\ref{tab:ketahanan}. Seluruh pengujian dilakukan menggunakan \textit{webcam} Logitech C270 HD sehingga hasil pada dimensi jarak bergantung pada \textit{field of view} lensa yang dipakai.
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
-\caption{Evaluasi ketahanan deteksi pose terhadap pencahayaan, jarak, dan lebih dari satu orang.}
+\caption{Evaluasi ketahanan deteksi pose terhadap pencahayaan, objek latar, jarak, dan lebih dari satu orang (perangkat uji: \textit{webcam} Logitech C270 HD).}
 \label{tab:ketahanan}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{} >{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}p{5.8cm} @{}}
@@ -287,25 +249,27 @@ Pengujian ketahanan mengevaluasi perilaku \textit{pipeline} pada tiga skenario l
 \textbf{Dimensi Uji} & \textbf{Skenario} & \textbf{Hasil Pengamatan / Akurasi} & \textbf{Analisis Implementasi} \\
 \midrule
 \textbf{Pencahayaan}
-  & Terang / merata & \texttt{[Isi akurasi / pengamatan]} & Kontras tubuh tinggi; visibilitas sendi stabil di atas ambang $0{,}5$. \\
-  & Redup (kurang cahaya) & \texttt{[Isi akurasi / pengamatan]} & \textit{Noise} kamera menurunkan visibilitas pergelangan ($<0{,}5 \to \texttt{undetected}$); \textit{stabilizer} 4 frame meredam kedipan palsu. \\
-  & \textit{Backlight} kuat & \texttt{[Isi akurasi / pengamatan]} & Siluet dapat mengaburkan siku/bahu sehingga lengan terjebak di status \texttt{neutral}. \\
+  & Terang hingga redup & Deteksi pose stabil; tidak ada perintah yang gagal karena intensitas cahaya. & Visibilitas sendi umumnya bertahan di atas ambang $0{,}5$; kegagalan klasifikasi tidak teratribusi pada kondisi pencahayaan. \\
+\midrule
+\textbf{Objek Latar}
+  & Objek berpola menyerupai lengan yang menyatu dengan tubuh (leher gitar tergantung di dinding latar) & \texttt{PoseLandmarker} terkadang terkecoh; leher gitar sesekali terbaca sebagai lengan. & Kontur objek di latar yang tampak satu dengan siluet pengguna dapat salah deteksi oleh segmentasi tubuh model; intensitas kekeliruan bergantung pencahayaan. \\
 \midrule
 \textbf{Jarak Kamera}
-  & Dekat ($\approx 0{,}5$--$0{,}8$ m) & \texttt{[Isi akurasi / pengamatan]} & Pergelangan saat pose \texttt{STOP} atau \texttt{GO} berisiko terpotong batas frame; $S$ terbatasi batas atas $0{,}50$. \\
-  & Sedang ($\approx 1{,}0$--$1{,}8$ m) & \texttt{[Isi akurasi / pengamatan]} & Kondisi optimal: seluruh tubuh bagian atas terlihat, normalisasi skala bahu $S$ akurat. \\
-  & Jauh ($> 2{,}2$ m) & \texttt{[Isi akurasi / pengamatan]} & Lebar bahu mendekati batas bawah $S = 0{,}12$; resolusi piksel sendi mengecil dan rentan goyang. \\
+  & Dekat ($\approx 0{,}5$--$0{,}8$ m) & Belok kiri/kanan dan \texttt{GO} tetap dikenali; \texttt{STOP} sulit ditentukan. & Dengan \textit{field of view} sempit C270 HD, frame nyaris hanya memuat wajah dan bahu; pergelangan tidak tampak sehingga kondisi kedua tangan turun tidak dapat diverifikasi. Ambang jarak ini bergantung pada lensa yang dipakai. \\
+  & Sedang ($\approx 1{,}0$--$1{,}8$ m) & Seluruh perintah dikenali dengan mudah. & Kondisi optimal: tubuh bagian atas utuh dalam frame dan normalisasi skala bahu $S$ akurat. \\
+  & Jauh ($> 2{,}2$ m) & Seluruh perintah dikenali. & Resolusi pixel sendi mengecil, namun belum mengganggu pengenalan pada lensa uji; lebar bahu masih di atas batas bawah $S = 0{,}12$. \\
 \midrule
-\textbf{Lebih dari Satu Orang} & 2+ orang dalam frame & \texttt{[Isi perilaku sistem]} & Model dikonfigurasi \texttt{numPoses: 1} sehingga hanya melacak satu pose paling dominan (\texttt{landmarks[0]}); perpindahan fokus dapat terjadi jika orang lain lebih dekat ke kamera. \\
+\textbf{Lebih dari Satu Orang} & 2+ orang dalam frame & \textit{Belum diuji.} & Model dikonfigurasi \texttt{numPoses: 1} sehingga dirancang hanya melacak satu pose paling dominan (\texttt{landmarks[0]}); perpindahan fokus diperkirakan dapat terjadi jika orang lain lebih dekat ke kamera. \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
+\FloatBarrier
 
 \section{Pembagian Kerja}
-Pelaksanaan pengembangan aplikasi, pengujian, pembuatan video demo, serta penyusunan dokumentasi dibagi secara merata antar anggota kelompok seperti ditunjukkan pada Tabel~\ref{tab:kerja}.
+Pelaksanaan pengembangan game, pengujian, pembuatan video demo, serta penyusunan dokumentasi dibagi secara merata antar anggota kelompok seperti ditunjukkan pada Tabel~\ref{tab:kerja}.
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
 \caption{Pembagian tugas anggota kelompok.}
 \label{tab:kerja}
@@ -316,17 +280,18 @@ Pelaksanaan pengembangan aplikasi, pengujian, pembuatan video demo, serta penyus
 \midrule
 \texttt{[Nama Anggota 1]} & \texttt{[NIM 1]} & \texttt{[@github1]} & \texttt{[Misal: Pipeline Pose MediaPipe, Evaluasi Lengan \& Stabilizer]} \\
 \texttt{[Nama Anggota 2]} & \texttt{[NIM 2]} & \texttt{[@github2]} & \texttt{[Misal: Modul Suara Web Speech, NLP Fuzzy \& Kalibrasi]} \\
-\texttt{[Nama Anggota 3]} & \texttt{[NIM 3]} & \texttt{[@github3]} & \texttt{[Misal: Mesin Gim 2D, Renderer Pixel-Art, Audio FX \& UI]} \\
+\texttt{[Nama Anggota 3]} & \texttt{[NIM 3]} & \texttt{[@github3]} & \texttt{[Misal: Game Engine 2D, Renderer Pixel-Art, Audio FX \& UI]} \\
 \texttt{[Nama Anggota 4]} & \texttt{[NIM 4]} & \texttt{[@github4]} & \texttt{[Misal: Integrasi Rule 5, Deploy, Evaluasi \& Video Demo]} \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
+\FloatBarrier
 
 \section{Kesimpulan}
-Semafor Express berhasil mengimplementasikan aplikasi interaktif multimodal berbasis web yang memadukan deteksi pose tubuh berbasis MediaPipe (\textit{pose landmarker lite}), pengenalan suara dwibahasa (Web Speech API dengan pencocokan fonetik/Levenshtein dan kalibrasi \textit{noise floor}), serta simulasi pengaturan rel kereta 2D bergaya \textit{pixel-art} pada 60 FPS. Penerapan normalisasi skala bahu, \textit{temporal stabilizer} 4 frame, jendela sinkronisasi suara 2500 ms, validator \textit{Rule 5}, dan \textit{edge-trigger} secara efektif mengurangi kesalahan pemicuan tanpa mengorbankan responsivitas, sementara seluruh pemrosesan video tetap dijaga secara lokal di sisi klien demi privasi pengguna.
+Semafor Express berhasil mengimplementasikan game interaktif multimodal berbasis web yang memadukan deteksi pose tubuh berbasis MediaPipe (\textit{pose landmarker lite}), pengenalan suara dwibahasa (Web Speech API dengan pencocokan fonetik/Levenshtein dan kalibrasi \textit{noise floor}), serta simulasi pengaturan rel kereta 2D bergaya \textit{pixel-art} pada 60 FPS. Penerapan normalisasi skala bahu, \textit{temporal stabilizer} 4 frame, jendela sinkronisasi suara 2500 ms, validator \textit{Rule 5}, dan \textit{edge-trigger} secara efektif mengurangi kesalahan pemicuan tanpa mengorbankan responsivitas, sementara seluruh pemrosesan video tetap dijaga secara lokal di sisi klien demi privasi pengguna.
 
-Keterbatasan utama pada versi saat ini meliputi konfigurasi pelacakan tunggal (\texttt{numPoses: 1}) yang dapat berpindah fokus saat terdapat lebih dari satu orang dalam bingkai, penurunan deteksi pada pencahayaan sangat redup atau saat pergelangan keluar dari frame, serta ketergantungan pengenalan suara pada dukungan peramban (otomatis \textit{fallback} ke mode \texttt{no-op} pada peramban yang belum mendukung). Pengembangan selanjutnya dapat menambahkan pemilihan subjek utama berbasis posisi tengah/ukuran bahu terbesar pada mode multi-orang serta model \textit{keyword spotting} berbasis WebAssembly agar pengenalan suara berjalan sepenuhnya luring di seluruh peramban.
+Keterbatasan utama pada versi saat ini meliputi konfigurasi pelacakan tunggal (\texttt{numPoses: 1}) yang dapat berpindah fokus saat terdapat lebih dari satu orang dalam frame, penurunan deteksi pada pencahayaan sangat redup atau saat pergelangan keluar dari frame, serta ketergantungan pengenalan suara pada dukungan browser (otomatis \textit{fallback} ke mode \texttt{no-op} pada browser yang belum mendukung). Pengembangan selanjutnya dapat menambahkan pemilihan subjek utama berbasis posisi tengah/ukuran bahu terbesar pada mode multi-orang serta model \textit{keyword spotting} berbasis WebAssembly agar pengenalan suara berjalan sepenuhnya offline di seluruh browser.
 
 % Mulai daftar pustaka di halaman baru agar tidak terpotong/menggantung sendirian.
 \clearpage
